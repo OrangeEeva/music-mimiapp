@@ -1,3 +1,6 @@
 fastapi
 uvicorn
 yt-dlp
+imageio-ffmpeg
+httpx
+psycopg2-binary
