@@ -1,0 +1,48 @@
+// Service worker: хранит копию страницы приложения, чтобы она открывалась без интернета
+const CACHE = "music-app-v1";
+const TG_SCRIPT = "https://telegram.org/js/telegram-web-app.js";
+
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    try { await cache.add(new Request("/", { cache: "reload" })); } catch (e) {}
+    try {
+      const res = await fetch(TG_SCRIPT, { mode: "no-cors" });
+      await cache.put(TG_SCRIPT, res);
+    } catch (e) {}
+    self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(n => n !== CACHE).map(n => caches.delete(n)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", event => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+
+  const url = new URL(req.url);
+  const isPage = url.origin === self.location.origin && url.pathname === "/";
+  const isTgScript = req.url === TG_SCRIPT;
+  if (!isPage && !isTgScript) return; // всё остальное (поиск, аудио, статистика) идёт напрямую
+
+  const key = isPage ? "/" : TG_SCRIPT;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await fetch(req);
+      cache.put(key, res.clone());
+      return res;
+    } catch (err) {
+      const cached = await cache.match(key);
+      if (cached) return cached;
+      throw err;
+    }
+  })());
+
+});
