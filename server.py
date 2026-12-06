@@ -65,5 +65,5 @@ def get_stats(user_id: int):
     day = cursor.execute("SELECT COUNT(*) FROM stats WHERE user_id = ? AND played_at >= datetime('now', '-1 day')", (user_id,)).fetchone()[0]
     week = cursor.execute("SELECT COUNT(*) FROM stats WHERE user_id = ? AND played_at >= datetime('now', '-7 days')", (user_id,)).fetchone()[0]
     month = cursor.execute("SELECT COUNT(*) FROM stats WHERE user_id = ? AND played_at >= datetime('now', '-30 days')", (user_id,)).fetchone()[0]
-    return {"day": day, "week": week, "month
-  ": month}
+    return {"day": day, "week": week, "month": month}
+    
