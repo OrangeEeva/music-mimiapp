@@ -59,7 +59,20 @@
         #seek { flex: 1; accent-color: var(--accent); height: 20px; }
         .seek .ib { padding: 4px; color: var(--muted); }
         .seek .ib .i { width: 19px; height: 19px; }
-        #repeatBtn.on { color: var(--accent); }
+        #repeatBtn.on, #shuffleBtn.on { color: var(--accent); }
+        #repeatBtn { position: relative; }
+        #repeatBtn.one::after { content: "1"; position: absolute; right: 1px; bottom: 1px; font-size: 9px; font-weight: 800; line-height: 1; background: var(--accent); color: #fff; border-radius: 99px; padding: 1px 3.5px; }
+        .modal-bg { position: fixed; inset: 0; background: rgba(4,10,18,.68); backdrop-filter: blur(6px); z-index: 20; display: none; align-items: flex-end; justify-content: center; padding: 12px; }
+        .modal-bg.open { display: flex; }
+        .modal { width: 100%; max-width: 520px; max-height: 75vh; display: flex; flex-direction: column; background: rgba(12,28,44,.96); border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: 0 12px 36px rgba(0,0,0,.6); }
+        .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+        .modal-body { overflow-y: auto; flex: 1; }
+        .field-lbl { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+        .qrow { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+        .qrow:last-child { border-bottom: none; }
+        .qrow.cur .tt { color: #3fd6a0; font-weight: 700; }
+        #storageInfo { margin-top: 6px; font-size: 12px; }
         /* нижнее меню */
         nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: rgba(8,18,30,.92); backdrop-filter: blur(18px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 6; }
         nav button { flex: 1; flex-direction: column; gap: 2px; background: none; border: none; backdrop-filter: none; border-radius: 0; padding: 8px 0 7px; font-size: 11px; color: var(--muted); }
@@ -101,6 +114,11 @@
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
 <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </svg>
     <section class="tab active" id="tab-home">
         <h1>Музыка</h1>
@@ -114,6 +132,7 @@
 
     <section class="tab" id="tab-library">
         <h1>Библиотека</h1>
+        <input type="text" id="libFilter" placeholder="Фильтр по названию или автору" style="margin-bottom:8px;">
         <select id="sortSelect">
             <option value="new">Сначала новые</option>
             <option value="old">Сначала старые</option>
@@ -129,6 +148,7 @@
         <div class="muted">Значок папки в строке добавляет трек в выбранный плейлист:</div>
         <select id="playlistSelect" style="margin-top:6px;"></select>
         <div id="offlineList" class="muted">Пока пусто</div>
+        <div id="storageInfo" class="muted"></div>
         <h2>Плейлисты</h2>
         <div class="searchbar">
             <input type="text" id="playlistName" placeholder="Новый плейлист">
@@ -143,6 +163,7 @@
 
     <section class="tab" id="tab-artists">
         <h1>Авторы</h1>
+        <input type="text" id="artistFilter" placeholder="Поиск автора или трека" style="margin-bottom:8px;">
         <div id="artists" class="muted">Сохрани треки офлайн, и они сгруппируются по авторам.</div>
     </section>
 
@@ -176,8 +197,33 @@
         <audio id="audioPlayer" preload="auto"></audio>
         <div class="seek">
             <span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="tDur">0:00</span>
+            <button class="ib" id="shuffleBtn" onclick="toggleShuffle()" aria-label="Перемешать"><svg class="i"><use href="#i-shuffle"/></svg></button>
             <button class="ib" id="repeatBtn" onclick="toggleRepeat()" aria-label="Повтор"><svg class="i"><use href="#i-repeat"/></svg></button>
+            <button class="ib" id="queueBtn" onclick="openQueueModal()" aria-label="Очередь"><svg class="i"><use href="#i-queue"/></svg></button>
             <button class="ib" id="saveBtn" onclick="saveOffline()" aria-label="Сохранить офлайн"><svg class="i"><use href="#i-download"/></svg></button>
+        </div>
+    </div>
+
+    <div class="modal-bg" id="queueModal" onclick="if(event.target===this)closeModal('queueModal')">
+        <div class="modal">
+            <div class="modal-head"><h3>Очередь воспроизведения</h3><button class="small-btn" onclick="closeModal('queueModal')" aria-label="Закрыть"><svg class="i"><use href="#i-close"/></svg></button></div>
+            <div class="modal-body" id="queueList"></div>
+        </div>
+    </div>
+
+    <div class="modal-bg" id="editModal" onclick="if(event.target===this)closeModal('editModal')">
+        <div class="modal">
+            <div class="modal-head"><h3>Редактировать трек</h3><button class="small-btn" onclick="closeModal('editModal')" aria-label="Закрыть"><svg class="i"><use href="#i-close"/></svg></button></div>
+            <div class="modal-body">
+                <label class="field-lbl" for="editTitle">Название</label>
+                <input type="text" id="editTitle" placeholder="Название трека">
+                <label class="field-lbl" for="editArtist">Автор</label>
+                <input type="text" id="editArtist" placeholder="Исполнитель (необязательно)">
+                <div class="row" style="margin-top:14px;">
+                    <button onclick="closeModal('editModal')">Отмена</button>
+                    <button class="primary" onclick="saveTrackEdit()">Сохранить</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -204,7 +250,9 @@
         let queue = [];               // текущая очередь воспроизведения
         let qi = -1;                  // номер текущего трека в очереди
         let playToken = 0;
-        let repeatAll = false;
+        let repeatMode = "off"; // "off" | "all" | "one"
+        let shuffleOn = false;
+        let unshuffledQueue = [];
 
         let offlineTracks = [];
         let playlists = [];
@@ -257,7 +305,7 @@
         }
 
         const svg = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
-        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image") };
+        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image"), "✎": svg("edit"), "↑": svg("up"), "↓": svg("down") };
 
         // ---------- Обложки и авторы ----------
         function thumb(title, data) {
@@ -389,10 +437,27 @@
             }
         }
 
+        function shuffleTail(items, keepIdx) {
+            const head = items[keepIdx];
+            const rest = items.filter((_, i) => i !== keepIdx);
+            for (let i = rest.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [rest[i], rest[j]] = [rest[j], rest[i]];
+            }
+            return [head, ...rest];
+        }
+
         function startQueue(items, index) {
             if (!items.length) return;
-            queue = items;
-            playIndex(index || 0);
+            const idx = index || 0;
+            unshuffledQueue = items.slice();
+            if (shuffleOn && items.length > 1) {
+                queue = shuffleTail(items, idx);
+                playIndex(0);
+            } else {
+                queue = items.slice();
+                playIndex(idx);
+            }
         }
 
         async function playIndex(i) {
@@ -426,6 +491,7 @@
             }
             addPlay(item.title);
             sendStat(item.title);
+            if (document.getElementById("queueModal").classList.contains("open")) renderQueueModal();
         }
 
         function nextTrack() {
@@ -443,15 +509,122 @@
         }
 
         function toggleRepeat() {
-            repeatAll = !repeatAll;
-            document.getElementById("repeatBtn").classList.toggle("on", repeatAll);
+            repeatMode = repeatMode === "off" ? "all" : (repeatMode === "all" ? "one" : "off");
+            const btn = document.getElementById("repeatBtn");
+            btn.classList.toggle("on", repeatMode !== "off");
+            btn.classList.toggle("one", repeatMode === "one");
+        }
+
+        function toggleShuffle() {
+            shuffleOn = !shuffleOn;
+            document.getElementById("shuffleBtn").classList.toggle("on", shuffleOn);
+            if (!queue.length) return;
+            const cur = queue[qi];
+            if (shuffleOn) {
+                unshuffledQueue = queue.slice();
+                if (queue.length > 1 && qi >= 0) {
+                    queue = shuffleTail(queue, qi);
+                    qi = 0;
+                }
+            } else if (unshuffledQueue.length) {
+                queue = unshuffledQueue.slice();
+                const found = queue.indexOf(cur);
+                qi = found >= 0 ? found : 0;
+            }
+            document.getElementById("queueInfo").innerText =
+                queue.length > 1 ? `Трек ${qi + 1} из ${queue.length}` : "";
+            if (document.getElementById("queueModal").classList.contains("open")) renderQueueModal();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove("open");
+        }
+
+        function openQueueModal() {
+            renderQueueModal();
+            document.getElementById("queueModal").classList.add("open");
+        }
+
+        function renderQueueModal() {
+            const box = document.getElementById("queueList");
+            if (!queue.length) {
+                box.innerHTML = '<div class="muted">Очередь пуста</div>';
+                return;
+            }
+            box.innerHTML = "";
+            queue.forEach((item, idx) => {
+                const row = document.createElement("div");
+                row.className = "qrow" + (idx === qi ? " cur" : "");
+                const btn = document.createElement("button");
+                btn.className = "track-btn";
+                btn.appendChild(thumb(item.title, item.cover));
+                const tt = document.createElement("span");
+                tt.className = "tt";
+                tt.textContent = item.title;
+                btn.appendChild(tt);
+                btn.onclick = () => playIndex(idx);
+                row.appendChild(btn);
+
+                const up = document.createElement("button");
+                up.className = "small-btn";
+                up.innerHTML = ICON["↑"];
+                up.disabled = idx === 0;
+                up.onclick = () => moveQueueItem(idx, -1);
+
+                const dn = document.createElement("button");
+                dn.className = "small-btn";
+                dn.innerHTML = ICON["↓"];
+                dn.disabled = idx === queue.length - 1;
+                dn.onclick = () => moveQueueItem(idx, 1);
+
+                const rm = document.createElement("button");
+                rm.className = "small-btn del-btn";
+                rm.innerHTML = ICON["✕"];
+                rm.onclick = () => removeQueueItem(idx);
+
+                row.append(up, dn, rm);
+                box.appendChild(row);
+            });
+        }
+
+        function moveQueueItem(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= queue.length) return;
+            [queue[idx], queue[target]] = [queue[target], queue[idx]];
+            if (qi === idx) qi = target;
+            else if (qi === target) qi = idx;
+            document.getElementById("queueInfo").innerText =
+                queue.length > 1 ? `Трек ${qi + 1} из ${queue.length}` : "";
+            renderQueueModal();
+        }
+
+        function removeQueueItem(idx) {
+            queue.splice(idx, 1);
+            if (!queue.length) {
+                qi = -1;
+                document.getElementById("queueInfo").innerText = "";
+                renderQueueModal();
+                return;
+            }
+            if (idx < qi) qi--;
+            else if (idx === qi) {
+                qi = Math.min(qi, queue.length - 1);
+                playIndex(qi);
+                return;
+            }
+            document.getElementById("queueInfo").innerText =
+                queue.length > 1 ? `Трек ${qi + 1} из ${queue.length}` : "";
+            renderQueueModal();
         }
 
         // Когда трек закончился, включаем следующий
         player.addEventListener("ended", () => {
-            if (queue.length > 1 && (qi < queue.length - 1 || repeatAll)) {
+            if (repeatMode === "one") {
+                player.currentTime = 0;
+                player.play().catch(() => {});
+            } else if (queue.length > 1 && (qi < queue.length - 1 || repeatMode === "all")) {
                 nextTrack();
-            } else if (queue.length === 1 && repeatAll) {
+            } else if (queue.length === 1 && repeatMode === "all") {
                 player.currentTime = 0;
                 player.play().catch(() => {});
             }
@@ -582,11 +755,34 @@
             return row;
         }
 
+        function fmtBytes(bytes) {
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " КБ";
+            if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " МБ";
+            return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " ГБ";
+        }
+
+        async function updateStorageInfo() {
+            const el = document.getElementById("storageInfo");
+            if (!el) return;
+            const audioBytes = offlineTracks.reduce((s, t) => s + (t.audio && t.audio.size ? t.audio.size : 0), 0);
+            let txt = `Аудио офлайн: ${fmtBytes(audioBytes)} · треков: ${offlineTracks.length}`;
+            if (navigator.storage && navigator.storage.estimate) {
+                try {
+                    const est = await navigator.storage.estimate();
+                    if (est && est.usage != null && est.quota) {
+                        txt += ` (всего занято ${fmtBytes(est.usage)} из ${fmtBytes(est.quota)})`;
+                    }
+                } catch (e) {}
+            }
+            el.textContent = txt;
+        }
+
         async function loadOfflineTracks() {
             offlineTracks = await getAll("tracks");
             renderOffline();
             renderArtists();
             loadPlaylists();
+            updateStorageInfo();
         }
 
         const openArtists = new Set();
@@ -598,9 +794,16 @@
                 if (!groups.has(a)) groups.set(a, []);
                 groups.get(a).push(t);
             });
+            const q = (document.getElementById("artistFilter").value || "").trim().toLowerCase();
             const cmp = (a, b) => a.localeCompare(b, "ru", { sensitivity: "base" });
-            const names = Array.from(groups.keys()).sort(cmp);
-            box.innerHTML = names.length ? "" : "Сохрани треки офлайн, и они сгруппируются по авторам.";
+            let names = Array.from(groups.keys()).sort(cmp);
+            if (q) {
+                names = names.filter(name =>
+                    name.toLowerCase().includes(q) ||
+                    groups.get(name).some(t => t.title.toLowerCase().includes(q))
+                );
+            }
+            box.innerHTML = names.length ? "" : (q ? "Ничего не найдено" : "Сохрани треки офлайн, и они сгруппируются по авторам.");
             names.forEach(name => {
                 const tracks = groups.get(name).sort((a, b) => cmp(a.title, b.title));
                 const items = tracks.map(t => ({ type: "offline", title: t.title, blob: t.audio, cover: t.cover }));
@@ -630,20 +833,72 @@
 
         function renderOffline() {
             const list = document.getElementById("offlineList");
-            const sorted = sortedOffline();
-            const items = offlineQueueItems();
-            list.innerHTML = sorted.length ? "" : "Пока пусто";
+            const q = (document.getElementById("libFilter").value || "").trim().toLowerCase();
+            const sorted = sortedOffline().filter(t =>
+                !q || t.title.toLowerCase().includes(q) || artistOf(t).toLowerCase().includes(q)
+            );
+            const items = sorted.map(t => ({ type: "offline", title: t.title, blob: t.audio, cover: t.cover }));
+            list.innerHTML = sorted.length ? "" : (q ? "Ничего не найдено" : "Пока пусто");
             sorted.forEach((track, idx) => {
                 list.appendChild(makeRow(
                     trackLabel(track.title),
                     () => startQueue(items, idx),
                     [
                         { text: "📁", cls: "add-btn", onClick: () => addToPlaylist(track.title) },
+                        { text: "✎", cls: "add-btn", onClick: () => editTrack(track.title) },
                         { text: "🖼", cls: "add-btn", onClick: () => pickCover(track.title) },
                         { text: "✕", cls: "del-btn", onClick: () => deleteTrack(track.title) }
                     ]
                 ));
             });
+        }
+
+        let editTarget = "";
+        function editTrack(title) {
+            const t = offlineTracks.find(x => x.title === title);
+            if (!t) return;
+            editTarget = title;
+            document.getElementById("editTitle").value = t.title;
+            document.getElementById("editArtist").value = t.artist || "";
+            document.getElementById("editModal").classList.add("open");
+        }
+
+        async function saveTrackEdit() {
+            const t = offlineTracks.find(x => x.title === editTarget);
+            if (!t) { closeModal("editModal"); return; }
+            const newTitle = document.getElementById("editTitle").value.trim();
+            const newArtist = document.getElementById("editArtist").value.trim();
+            if (!newTitle) return;
+            if (newTitle !== editTarget && offlineTracks.some(x => x.title === newTitle)) {
+                setStatus("Трек с таким названием уже есть");
+                return;
+            }
+            const updated = Object.assign({}, t, { title: newTitle, artist: newArtist });
+            if (newTitle !== editTarget) {
+                await delRec("tracks", editTarget);
+            }
+            await putRec("tracks", updated);
+            if (newTitle !== editTarget) {
+                for (const p of playlists) {
+                    if (p.tracks.includes(editTarget)) {
+                        p.tracks = p.tracks.map(x => x === editTarget ? newTitle : x);
+                        await putRec("playlists", p);
+                    }
+                }
+                try {
+                    const c = getPlays();
+                    if (c[editTarget] != null) {
+                        c[newTitle] = (c[newTitle] || 0) + c[editTarget];
+                        delete c[editTarget];
+                        localStorage.setItem("playCounts", JSON.stringify(c));
+                    }
+                } catch (e) {}
+                if (document.getElementById("trackTitle").innerText === editTarget) {
+                    document.getElementById("trackTitle").innerText = newTitle;
+                }
+            }
+            closeModal("editModal");
+            await loadOfflineTracks();
         }
 
         async function deleteTrack(title) {
@@ -998,6 +1253,9 @@
             renderOffline();
             renderUploads();
         });
+
+        document.getElementById("libFilter").addEventListener("input", renderOffline);
+        document.getElementById("artistFilter").addEventListener("input", renderArtists);
 
         loadStats();
         loadUploads();
