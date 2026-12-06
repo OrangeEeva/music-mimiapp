@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Mini App</title>
+    <script src="https://t.me/FommySound_bot"></script>
+    <style>
+        body { font-family: sans-serif; background: #181818; color: white; padding: 15px; margin: 0; }
+        input, button { padding: 12px; margin: 5px 0; border-radius: 10px; border: none; font-size: 16px; }
+        input { width: 68%; background: #282828; color: white; }
+        button { background: #1db954; color: white; font-weight: bold; }
+        .card { background: #242424; padding: 15px; border-radius: 12px; margin-top: 15px; }
+        audio { width: 100%; margin-top: 10px; }
+        .track-btn { display: block; width: 100%; text-align: left; background: #333; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <h2>🎵 Музыка</h2>
+    
+    <div>
+        <input type="text" id="searchInput" placeholder="Поиск трека...">
+        <button onclick="searchTrack()">Найти</button>
+    </div>
+    <div id="status" style="color: #aaa; margin-top: 5px;"></div>
+
+    <div class="card" id="playerCard" style="display:none;">
+        <h4 id="trackTitle" style="margin-top:0;">Название</h4>
+        <audio id="audioPlayer" controls></audio>
+        <button onclick="saveOffline()" style="width: 100%; margin-top: 10px;">📥 Сохранить офлайн</button>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">📂 Мои треки (Офлайн)</h3>
+        <div id="offlineList">Пока пусто</div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">📊 Моя статистика</h3>
+        <p id="statsText">Загрузка...</p>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        
+        const USER_ID = tg.initDataUnsafe?.user?.id || 0;
+        let currentTrack = null;
+
+        let db;
+        const request = indexedDB.open("OfflineMusicDB", 1);
+        request.onupgradeneeded = e => {
+            db = e.target.result;
+            db.createObjectStore("tracks", { keyPath: "title" });
+        };
+        request.onsuccess = e => {
+            db = e.target.result;
+            loadOfflineTracks();
+        };
+
+        async function searchTrack() {
+            const query = document.getElementById("searchInput").value;
+            if (!query) return;
+            document.getElementById("status").innerText = "Ищу и загружаю трек...";
+            
+            try {
+                const res = await fetch(`/search?query=${encodeURIComponent(query)}`);
+                const data = await res.json();
+                
+                currentTrack = { title: data.title, url: data.file_url };
+                document.getElementById("status").innerText = "";
+                playTrack(currentTrack.title, currentTrack.url);
+                
+                fetch(`/stat?user_id=${USER_ID}&title=${encodeURIComponent(data.title)}`, { method: "POST" });
+                loadStats();
+            } catch (err) {
+                document.getElementById("status").innerText = "Ошибка поиска. Попробуйте еще раз.";
+            }
+        }
+
+        function playTrack(title, url) {
+            document.getElementById("playerCard").style.display = "block";
+            document.getElementById("trackTitle").innerText = title;
+            const player = document.getElementById("audioPlayer");
+            player.src = url;
+            player.play();
+        }
+
+        async function saveOffline() {
+            if (!currentTrack) return;
+            document.getElementById("status").innerText = "Сохраняю в память телефона...";
+            const response = await fetch(currentTrack.url);
+            const blob = await response.blob();
+            
+            const tx = db.transaction("tracks", "readwrite");
+            tx.objectStore("tracks").put({ title: currentTrack.title, audio: blob });
+            tx.oncomplete = () => {
+                document.getElementById("status").innerText = "Сохранено в офлайн!";
+                loadOfflineTracks();
+            };
+        }
+
+        function loadOfflineTracks() {
+            const tx = db.transaction("tracks", "readonly");
+            const store = tx.objectStore("tracks");
+            store.getAll().onsuccess = e => {
+                const list = document.getElementById("offlineList");
+                const tracks = e.target.result;
+                list.innerHTML = tracks.length ? "" : "Пока пусто";
+                tracks.forEach(track => {
+                    const btn = document.createElement("button");
+                    btn.className = "track-btn";
+                    btn.innerText = "▶️ " + track.title;
+                    btn.onclick = () => {
+                        const localUrl = URL.createObjectURL(track.audio);
+                        playTrack(track.title, localUrl);
+                        fetch(`/stat?user_id=${USER_ID}&title=${encodeURIComponent(track.title)}`, { method: "POST" }).catch(()=>{});
+                    };
+                    list.appendChild(btn);
+                });
+            };
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch(`/stats?user_id=${USER_ID}`);
+                const data = await res.json();
+                document.getElementById("statsText").innerText = 
+                    `Сегодня: ${data.day} | Неделя: ${data.week} | Месяц: ${data.month}`;
+            } catch (e) {
+                document.getElementById("statsText").innerText = "Офлайн режим";
+            }
+        }
+        loadStats();
+    </script>
+</body>
+</html>
