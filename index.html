@@ -73,6 +73,20 @@
         .qrow:last-child { border-bottom: none; }
         .qrow.cur .tt { color: #3fd6a0; font-weight: 700; }
         #storageInfo { margin-top: 6px; font-size: 12px; }
+        .fav-btn.on { color: var(--danger); }
+        #playerFavBtn.on { color: var(--danger); }
+        .acc-card { background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-top: 8px; display: flex; align-items: center; gap: 12px; }
+        .acc-ava { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-d); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; flex: none; background-size: cover; background-position: center; }
+        .acc-meta { flex: 1; min-width: 0; }
+        .acc-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; padding: 11px 14px; margin-top: 8px; }
+        .switch { position: relative; width: 44px; height: 26px; flex: none; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; inset: 0; background: rgba(255,255,255,.18); border-radius: 99px; cursor: pointer; transition: .2s; }
+        .slider::before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+        .switch input:checked + .slider { background: var(--accent); }
+        .switch input:checked + .slider::before { transform: translateX(18px); }
+        #friendsList { background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; margin-top: 8px; }
         /* нижнее меню */
         nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: rgba(8,18,30,.92); backdrop-filter: blur(18px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 6; }
         nav button { flex: 1; flex-direction: column; gap: 2px; background: none; border: none; backdrop-filter: none; border-radius: 0; padding: 8px 0 7px; font-size: 11px; color: var(--muted); }
@@ -119,6 +133,7 @@
 <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-8.6C.9 9.1 2.7 5 6.5 5c2.1 0 3.6 1.1 5.5 3.1C13.9 6.1 15.4 5 17.5 5 21.3 5 23.1 9.1 21.3 12.4 19 16.6 12 21 12 21z"/></symbol>
 </svg>
     <section class="tab active" id="tab-home">
         <h1>Музыка</h1>
@@ -141,6 +156,7 @@
         </select>
         <div class="row">
             <button class="primary" onclick="playAllOffline()"><svg class="i"><use href="#i-play"/></svg>Играть все</button>
+            <button id="favFilterBtn" onclick="toggleFavFilter()"><svg class="i"><use href="#i-heart"/></svg>Избранное</button>
             <button onclick="document.getElementById('fileInput').click()"><svg class="i"><use href="#i-plus"/></svg>С телефона</button>
         </div>
         <input type="file" id="fileInput" accept="audio/*" multiple style="display:none;">
@@ -169,6 +185,17 @@
 
     <section class="tab" id="tab-stats">
         <h1>Статистика</h1>
+        <div class="acc-card" id="tgAccountCard">
+            <div class="acc-ava" id="tgAvatar">?</div>
+            <div class="acc-meta">
+                <div class="acc-name" id="tgName">Telegram Аккаунт</div>
+                <div class="muted" id="tgUsername">Профиль мини-приложения</div>
+            </div>
+        </div>
+        <label class="switch-row">
+            <span>Скрывать моё прослушивание от друзей</span>
+            <span class="switch"><input type="checkbox" id="privacyToggle"><span class="slider"></span></span>
+        </label>
         <div id="statsText" class="sgrid muted">Загрузка...</div>
         <h2>Время по трекам</h2>
         <select id="statSort">
@@ -176,6 +203,8 @@
             <option value="least">Меньше всего слушал</option>
         </select>
         <div id="trackStats" class="muted">Пока нет данных</div>
+        <h2>Что слушают друзья</h2>
+        <div id="friendsList" class="muted">Загрузка...</div>
         <h2>Обои</h2>
         <div class="swatches" id="swatches"></div>
         <div class="row">
@@ -200,6 +229,7 @@
             <button class="ib" id="shuffleBtn" onclick="toggleShuffle()" aria-label="Перемешать"><svg class="i"><use href="#i-shuffle"/></svg></button>
             <button class="ib" id="repeatBtn" onclick="toggleRepeat()" aria-label="Повтор"><svg class="i"><use href="#i-repeat"/></svg></button>
             <button class="ib" id="queueBtn" onclick="openQueueModal()" aria-label="Очередь"><svg class="i"><use href="#i-queue"/></svg></button>
+            <button class="ib" id="playerFavBtn" onclick="toggleCurrentFav()" aria-label="В избранное"><svg class="i"><use href="#i-heart"/></svg></button>
             <button class="ib" id="saveBtn" onclick="saveOffline()" aria-label="Сохранить офлайн"><svg class="i"><use href="#i-download"/></svg></button>
         </div>
     </div>
@@ -305,7 +335,7 @@
         }
 
         const svg = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
-        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image"), "✎": svg("edit"), "↑": svg("up"), "↓": svg("down") };
+        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image"), "✎": svg("edit"), "↑": svg("up"), "↓": svg("down"), "♥": svg("heart") };
 
         // ---------- Обложки и авторы ----------
         function thumb(title, data) {
@@ -418,10 +448,12 @@
             document.getElementById("playerCard").style.display = "block";
             document.getElementById("trackTitle").innerText = title;
             commitListen();
+            acc = 0;
             listenTitle = title;
             lastT = 0;
             setPlayerCover(title, cover);
             document.getElementById("saveBtn").style.display = canSave ? "block" : "none";
+            updatePlayerFavBtn(title);
 
             if (currentObjectUrl) {
                 URL.revokeObjectURL(currentObjectUrl);
@@ -831,19 +863,66 @@
             });
         }
 
+        const FAV_NAME = "Избранное";
+        let favFilterOnly = false;
+
+        function isFav(title) {
+            const fav = playlists.find(p => p.name === FAV_NAME);
+            return !!(fav && fav.tracks.includes(title));
+        }
+
+        function updatePlayerFavBtn(title) {
+            const btn = document.getElementById("playerFavBtn");
+            if (!btn) return;
+            const hasOffline = offlineTracks.some(t => t.title === title);
+            btn.style.display = hasOffline ? "block" : "none";
+            btn.classList.toggle("on", hasOffline && isFav(title));
+        }
+
+        async function toggleFavorite(title) {
+            let fav = playlists.find(p => p.name === FAV_NAME);
+            if (!fav) {
+                fav = { name: FAV_NAME, tracks: [] };
+            }
+            if (fav.tracks.includes(title)) {
+                fav.tracks = fav.tracks.filter(t => t !== title);
+                setStatus("Убрано из «Избранного»");
+            } else {
+                fav.tracks.push(title);
+                setStatus("Добавлено в «Избранное»");
+            }
+            await putRec("playlists", fav);
+            await loadPlaylists();
+            renderOffline();
+            updatePlayerFavBtn(document.getElementById("trackTitle").innerText);
+        }
+
+        function toggleCurrentFav() {
+            const title = document.getElementById("trackTitle").innerText;
+            if (title) toggleFavorite(title);
+        }
+
+        function toggleFavFilter() {
+            favFilterOnly = !favFilterOnly;
+            document.getElementById("favFilterBtn").classList.toggle("primary", favFilterOnly);
+            renderOffline();
+        }
+
         function renderOffline() {
             const list = document.getElementById("offlineList");
             const q = (document.getElementById("libFilter").value || "").trim().toLowerCase();
             const sorted = sortedOffline().filter(t =>
-                !q || t.title.toLowerCase().includes(q) || artistOf(t).toLowerCase().includes(q)
+                (!favFilterOnly || isFav(t.title)) &&
+                (!q || t.title.toLowerCase().includes(q) || artistOf(t).toLowerCase().includes(q))
             );
             const items = sorted.map(t => ({ type: "offline", title: t.title, blob: t.audio, cover: t.cover }));
-            list.innerHTML = sorted.length ? "" : (q ? "Ничего не найдено" : "Пока пусто");
+            list.innerHTML = sorted.length ? "" : ((q || favFilterOnly) ? "Ничего не найдено" : "Пока пусто");
             sorted.forEach((track, idx) => {
                 list.appendChild(makeRow(
                     trackLabel(track.title),
                     () => startQueue(items, idx),
                     [
+                        { text: "♥", cls: "fav-btn" + (isFav(track.title) ? " on" : ""), onClick: () => toggleFavorite(track.title) },
                         { text: "📁", cls: "add-btn", onClick: () => addToPlaylist(track.title) },
                         { text: "✎", cls: "add-btn", onClick: () => editTrack(track.title) },
                         { text: "🖼", cls: "add-btn", onClick: () => pickCover(track.title) },
@@ -1063,9 +1142,7 @@
         // ---------- Статистика ----------
         function fmtDur(sec) {
             sec = sec || 0;
-            if (sec < 60) return sec + " сек";
-            if (sec < 3600) return Math.round(sec / 60) + " мин";
-            return Math.floor(sec / 3600) + " ч " + Math.round((sec % 3600) / 60) + " мин";
+            return Math.round(sec / 60) + " мин";
         }
 
         async function loadStats() {
@@ -1143,21 +1220,27 @@
             flushing = true;
             try {
                 const pnd = pendingGet();
+                let sentAny = false;
                 for (const title of Object.keys(pnd)) {
                     const part = Math.min(pnd[title], 3000);
                     const res = await api(`/listen?title=${encodeURIComponent(title)}&seconds=${part}`, { method: "POST" });
                     if (!res.ok) break;
+                    sentAny = true;
                     const cur = pendingGet();
                     cur[title] = (cur[title] || 0) - part;
                     if (cur[title] <= 0) delete cur[title];
                     pendingSet(cur);
+                }
+                if (sentAny && document.getElementById("tab-stats").classList.contains("active")) {
+                    loadStats();
+                    loadTrackStats();
                 }
             } catch (e) {}
             flushing = false;
         }
         player.addEventListener("timeupdate", () => {
             const d = player.currentTime - lastT;
-            if (!player.paused && d > 0 && d < 1.5) acc += d;
+            if (!player.paused && d > 0 && d < 10) acc += d;
             lastT = player.currentTime;
         });
         player.addEventListener("pause", () => { commitListen(); flushListen(); });
@@ -1171,7 +1254,7 @@
                 document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === btn));
                 document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id === "tab-" + btn.dataset.tab));
                 window.scrollTo(0, 0);
-                if (btn.dataset.tab === "stats") { loadStats(); loadTrackStats(); }
+                if (btn.dataset.tab === "stats") { commitListen(); flushListen().finally(() => { loadStats(); loadTrackStats(); loadFriendsStats(); }); }
             });
         });
 
@@ -1257,7 +1340,77 @@
         document.getElementById("libFilter").addEventListener("input", renderOffline);
         document.getElementById("artistFilter").addEventListener("input", renderArtists);
 
+        // ---------- Telegram-профиль, приватность и друзья ----------
+        function initTgProfile() {
+            const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+            if (u) {
+                const fullName = [u.first_name, u.last_name].filter(Boolean).join(" ") || "Пользователь";
+                document.getElementById("tgName").textContent = fullName;
+                document.getElementById("tgUsername").textContent = u.username ? "@" + u.username : `ID: ${u.id}`;
+                const ava = document.getElementById("tgAvatar");
+                if (u.photo_url) {
+                    ava.style.backgroundImage = `url("${u.photo_url}")`;
+                    ava.textContent = "";
+                } else {
+                    ava.textContent = (fullName[0] || "?").toUpperCase();
+                }
+            }
+            const toggle = document.getElementById("privacyToggle");
+            try { toggle.checked = localStorage.getItem("hideListening") === "1"; } catch (e) {}
+            toggle.addEventListener("change", async () => {
+                const hidden = toggle.checked;
+                try { localStorage.setItem("hideListening", hidden ? "1" : "0"); } catch (e) {}
+                try {
+                    await api(`/privacy?hidden=${hidden ? 1 : 0}`, { method: "POST" });
+                } catch (e) {}
+            });
+            api("/privacy").then(r => r.ok ? r.json() : null).then(d => {
+                if (d && typeof d.hidden === "boolean") {
+                    toggle.checked = d.hidden;
+                    try { localStorage.setItem("hideListening", d.hidden ? "1" : "0"); } catch (e) {}
+                }
+            }).catch(() => {});
+        }
+
+        async function loadFriendsStats() {
+            const box = document.getElementById("friendsList");
+            try {
+                const res = await api("/friends_stats");
+                if (!res.ok) throw new Error();
+                const list = await res.json();
+                if (!Array.isArray(list) || !list.length) {
+                    box.innerText = "Пока никто из друзей не делится прослушиваниями";
+                    return;
+                }
+                box.innerHTML = "";
+                list.forEach(f => {
+                    const row = document.createElement("div");
+                    row.className = "srow";
+                    row.appendChild(thumb(f.name || "Друг", f.photo_url || null));
+                    const meta = document.createElement("div");
+                    meta.className = "meta";
+                    const nm = document.createElement("div");
+                    nm.className = "tt";
+                    nm.style.fontWeight = "600";
+                    nm.textContent = f.name + (f.username ? ` (@${f.username})` : "");
+                    const tr = document.createElement("div");
+                    tr.className = "muted tt";
+                    tr.textContent = f.last_track || "Недавно слушал(а)";
+                    meta.append(nm, tr);
+                    const sm = document.createElement("div");
+                    sm.className = "sm";
+                    sm.innerText = fmtDur(f.seconds || 0);
+                    row.append(meta, sm);
+                    box.appendChild(row);
+                });
+            } catch (e) {
+                box.innerText = "Для просмотра друзей нужен серверный эндпоинт /friends_stats";
+            }
+        }
+
+        initTgProfile();
         loadStats();
+        loadFriendsStats();
         loadUploads();
     </script>
 </body>
