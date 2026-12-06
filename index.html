@@ -87,6 +87,12 @@
         .switch input:checked + .slider { background: var(--accent); }
         .switch input:checked + .slider::before { transform: translateX(18px); }
         #friendsList { background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; margin-top: 8px; }
+        #searchResults { background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; margin-top: 8px; }
+        #searchResults:empty { display: none; }
+        #searchResults .row { margin: 0; gap: 0; border-bottom: 1px solid var(--line); }
+        #searchResults .row:last-child { border-bottom: none; }
+        .tcol { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+        .tsub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* нижнее меню */
         nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: rgba(8,18,30,.92); backdrop-filter: blur(18px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 6; }
         nav button { flex: 1; flex-direction: column; gap: 2px; background: none; border: none; backdrop-filter: none; border-radius: 0; padding: 8px 0 7px; font-size: 11px; color: var(--muted); }
@@ -142,6 +148,7 @@
             <button class="primary" id="searchBtn" onclick="searchTrack()"><svg class="i"><use href="#i-search"/></svg>Найти</button>
         </div>
         <div id="status" class="muted"></div>
+        <div id="searchResults"></div>
         <p class="hint muted">Найденный трек сразу заиграет. Кнопка загрузки в плеере сохранит его в память телефона для прослушивания без интернета.</p>
     </section>
 
@@ -335,7 +342,7 @@
         }
 
         const svg = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
-        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image"), "✎": svg("edit"), "↑": svg("up"), "↓": svg("down"), "♥": svg("heart") };
+        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image"), "✎": svg("edit"), "↑": svg("up"), "↓": svg("down"), "♥": svg("heart"), "⬇": svg("download") };
 
         // ---------- Обложки и авторы ----------
         function thumb(title, data) {
@@ -674,23 +681,106 @@
         }
 
         // ---------- Поиск ----------
+        let searchItems = [];
+
         async function searchTrack() {
             const query = document.getElementById("searchInput").value.trim();
             if (!query) return;
             const btn = document.getElementById("searchBtn");
+            const box = document.getElementById("searchResults");
             btn.disabled = true;
-            setStatus("Ищу и загружаю трек...");
+            box.innerHTML = "";
+            setStatus("Ищу варианты...");
 
             try {
-                const res = await api(`/search?query=${encodeURIComponent(query)}`);
+                const res = await api(`/search?query=${encodeURIComponent(query)}&limit=10`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || "Ошибка поиска");
-                setStatus("");
-                startQueue([{ type: "search", title: data.title, url: data.file_url, cover: data.cover, artist: data.artist }], 0);
+
+                const rawList = Array.isArray(data) ? data
+                    : (Array.isArray(data.results) ? data.results
+                    : (Array.isArray(data.items) ? data.items : [data]));
+
+                searchItems = rawList
+                    .filter(r => r && (r.file_url || r.url))
+                    .map(r => ({
+                        type: "search",
+                        title: r.title || query,
+                        url: r.file_url || r.url,
+                        cover: r.cover || null,
+                        artist: r.artist || "",
+                        duration: r.duration || 0
+                    }));
+
+                if (!searchItems.length) {
+                    setStatus("Ничего не найдено");
+                    return;
+                }
+                setStatus(`Найдено вариантов: ${searchItems.length}`);
+                renderSearchResults();
             } catch (err) {
                 setStatus("Ошибка: " + (err.message || "попробуйте ещё раз"));
             } finally {
                 btn.disabled = false;
+            }
+        }
+
+        function renderSearchResults() {
+            const box = document.getElementById("searchResults");
+            box.innerHTML = "";
+            searchItems.forEach((item, idx) => {
+                const row = document.createElement("div");
+                row.className = "row tr";
+
+                const play = document.createElement("button");
+                play.className = "track-btn";
+                play.appendChild(thumb(item.title, item.cover));
+
+                const col = document.createElement("span");
+                col.className = "tcol";
+                const tt = document.createElement("span");
+                tt.className = "tt";
+                tt.textContent = item.title;
+                col.appendChild(tt);
+
+                const subParts = [];
+                if (item.artist) subParts.push(item.artist);
+                if (item.duration) subParts.push(fmt(item.duration));
+                if (subParts.length) {
+                    const sub = document.createElement("span");
+                    sub.className = "tsub";
+                    sub.textContent = subParts.join(" · ");
+                    col.appendChild(sub);
+                }
+
+                play.appendChild(col);
+                play.onclick = () => startQueue(searchItems, idx);
+
+                const dl = document.createElement("button");
+                dl.className = "small-btn";
+                dl.setAttribute("aria-label", "Сохранить офлайн");
+                dl.innerHTML = ICON["⬇"];
+                dl.onclick = () => saveSearchItem(item);
+
+                row.append(play, dl);
+                box.appendChild(row);
+            });
+        }
+
+        async function saveSearchItem(item) {
+            if (!item) return;
+            setStatus(`Сохраняю «${item.title}»...`);
+            try {
+                const response = await api(item.url);
+                if (!response.ok) throw new Error();
+                const blob = await response.blob();
+                let cover = null;
+                if (item.cover) { try { cover = await urlToDataURL(item.cover); } catch (e) {} }
+                const artist = parseArtist(item.title) ? "" : (item.artist || "");
+                await putTrack(item.title, blob, { cover: cover, artist: artist });
+                setStatus(`Сохранено: ${item.title}`);
+            } catch (e) {
+                setStatus("Не удалось сохранить трек");
             }
         }
 
