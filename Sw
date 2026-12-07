@@ -1,5 +1,5 @@
 // Service worker: хранит копию страницы приложения, чтобы она открывалась без интернета
-const CACHE = "music-app-v1";
+const CACHE = "music-app-v3";
 const TG_SCRIPT = "https://telegram.org/js/telegram-web-app.js";
 
 self.addEventListener("install", event => {
