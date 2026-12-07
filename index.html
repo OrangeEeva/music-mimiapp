@@ -116,10 +116,38 @@
         .sm span { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
         #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(138px + env(safe-area-inset-bottom, 0px)); background: rgba(12,28,44,.96); border: 1px solid var(--line); border-radius: 12px; padding: 9px 14px; font-size: 13px; z-index: 30; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; text-align: center; }
         #toast.show { opacity: 1; }
+
+        /* шапка главной, плашки, новогоднее оформление */
+        .hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+        .hero-text { min-width: 0; }
+        .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+        .hero h1 { margin: 2px 0 9px; font-size: 27px; line-height: 1.08; }
+        .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+        .pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); white-space: nowrap; }
+        .pill-g { color: #3fd6a0; }
+        .pill-ny { display: none; color: #ffd166; }
+        body.ny .pill-ny { display: inline-flex; }
+        .sticker { position: relative; flex: none; width: 98px; margin-top: 6px; transform: rotate(4deg); filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+        .sticker img { display: block; width: 100%; border-radius: 12px; border: 2px solid rgba(255,255,255,.85); }
+        .hat { display: none; position: absolute; top: -20px; left: -12px; width: 46px; transform: rotate(-14deg); }
+        body.ny .hat { display: block; }
+        .credit { margin: 22px 0 6px; text-align: center; font-size: 12px; color: var(--muted); }
+        #snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; display: none; }
+        body.ny #snow { display: block; }
+        #garland { display: none; position: fixed; top: 0; left: 0; right: 0; height: 26px; z-index: 7; pointer-events: none; justify-content: space-around; align-items: flex-start; }
+        body.ny #garland { display: flex; }
+        #garland::before { content: ""; position: absolute; left: -6%; right: -6%; top: -16px; height: 26px; border-bottom: 2px solid rgba(255,255,255,.22); border-radius: 50%; }
+        #garland i { width: 7px; height: 11px; margin-top: 6px; border-radius: 50% 50% 55% 55%; background: var(--c); box-shadow: 0 0 9px var(--c); animation: tw 1.8s ease-in-out infinite; }
+        #garland i:nth-child(odd) { margin-top: 9px; }
+        @keyframes tw { 50% { opacity: .35; } }
+        @media (prefers-reduced-motion: reduce) { #garland i { animation: none; } }
+        body.ny .sticker img { border-color: #ffd166; }
     </style>
 </head>
 <body>
     <div id="wall"></div>
+    <canvas id="snow"></canvas>
+    <div id="garland"></div>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
 <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M15 6l4 13"/></symbol>
@@ -145,7 +173,21 @@
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-8.6C.9 9.1 2.7 5 6.5 5c2.1 0 3.6 1.1 5.5 3.1C13.9 6.1 15.4 5 17.5 5 21.3 5 23.1 9.1 21.3 12.4 19 16.6 12 21 12 21z"/></symbol>
 </svg>
     <section class="tab active" id="tab-home">
-        <h1>Музыка</h1>
+        <div class="hero">
+            <div class="hero-text">
+                <div class="eyebrow">Музыка</div>
+                <h1>Firuza my mom</h1>
+                <div class="pills">
+                    <span class="pill">Ethan Bytes</span>
+                    <span class="pill pill-g" id="pillTracks">Офлайн: 0</span>
+                    <span class="pill pill-ny" id="pillNy">Новый год</span>
+                </div>
+            </div>
+            <div class="sticker">
+                <img src="data:image/webp;base64,UklGRtQPAABXRUJQVlA4WAoAAAAgAAAACgIAtQEASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg5g0AANBzAJ0BKgsCtgE+nU6kTaWko6MhNLiYsBOJaW7hdoHpUPWFr9sEBexaz/rV/fPCN+xfrRzbm5VfDtQ+mz8X2PfynfjwAvx/+nf6z+hb+2AP89/sXo6fUeamlK0AP0J6yH+Z5TvrHgWfuoFSE3jFeFKPOXF5n25n25n+MLoqX3t/6rgM1Np+Siu9GPXdiHKuAzU2n5J/VU2vhFvk9p6x3GZPVG9Ub1RvV7scgKPOXF5n25n25n25n6HG++jFeFKPOXF5n25n25vM8xD7WCAjL28YrwpR5y4vM/Q43xivClHnLi8z7cz7cz9DjfGK6J3sbrySpRX82XnrrDS3L0TR1OwOy8z7c3mhTGfXe7adY6Tf2xT1/e2rXEmDIyawHy/V3FprEsODjpapw3xTjbkR678JAR6iUgraZQbq87u9Z8aQ3U8+ak4i0rCQHsh1YRStS4oyRmS6MbRXlP2pSRoPZEo1eJ11nUIGfH4z1IiDLh8ayqKnr1BRIjWPQgvfRySHHwHbJw/L9+n8ypSiDZH2tsiMWeX+dzKhpVUnMhYPGAeMYX6KsKbsWG5cMRDgf6JlXYprH8sYnaCbAHagGBg0chk+xJBlwRp4GU+Yw+Dtp2EPcCoqXRPkbgOAYfclZIS+UUQpceIzVOshYY5QKHt2DZWmFxadrONC/5QIasxMc/BdQRu/idhaT3c4JEmx9pHG+MWIbuYzMC6eyrjtYDSFK0HN3svM+3M+3M+3M+3M+5UdFmbxivClHnLi8z7cz7lR0WZvGK8KUecuLzPtzPuVHRZm8YrwpR5y4vM+3M+5UdFmbxivCXFaBm5wRNUVWF3GMX5uwQRO7KXPmoG5WsOzwAfYvM+5UdFmbxivCWkT5RiMzlLHSBsg31tU3JKdEDayDSu/f2tkdjZp0EbOFhiUQejGbkIy9vGYltYCjzlxdDtEctjGe+yhTY6MmFuvLR/8KMelivIg7cfeUA81AU2LCSG8z7c0O5r9GK8KUcUcpqoCuE6wuJ3iIVt8mnqYVBmGz+WELDJ9Xl9azE5CEh4fX2xmqsumecA7LzP0ON8YrwpR53GHeYKjLae3M+3N5oUxn25n25n26S5bsXmfcqOizN4xXhSjzlxeZ9uZ9yo6LM3jFeFKPOXF5n25n3KjoszeMV4Uo85cXmfbmfcqOizN4xXhSjzlxeZ9uZ9yo0yrz13YhyrgM1Np+Siu9GPXdiHKuAzU2VZJBAN5n25n25n25n25n25n4daAAP7/OGljOX/I7CG7Br2qRAAcWvbG99E9hw6j189BX3Uy0xBbLqI7VATajZGJusEokfFD7Hoblmg6/MrvsehuWaDr8yu+x6G5ZoOvzK77Hoblmg6/MrvsehuWaDr8yu+x59MibbHgQ4LUjx1jj/CNUja0Jxy4AAAAAAAABGnuCYRAd2NYnCoPyzaF8WOsAAamMcqiAAhyQIAFW3iACkbx7hcAq7gzi2TyOzfEOEoFeVuVdDxE6ex50jmsFv4pZEq3Y3M8idPq+/hp+PVHK+C11G2c9P6jl0Vi+Tfy//le1+EmpVYNR3ULR7V64gLvlI71Hd7YQJLZTQlQ3ll9DiZMGSnJt/Sz14Jx2cH2zQAcziZcPNDN+3PnQCdfmeYeglml2slKKr/1sqikbRrC7NOLy47sXSQqyUZPLQ5dhxZuQk/mFh+6s6LYUevGc9NmYW4dIlanfVQXkSbxhZ4wuiC3zS6W39Bw2u6+N5I0xgK0fj5lJL/gWxx6ItJ973pUa2exXpvUXCXV3PlrpflBAgKd6upHlXQJP5FV5C+tdm2VEJTOYpk6nV0H+3OB1lgMcLg0hcoraF8085PuxNY09+GQe+gNs0drX9p1RBz4AHzdYAk9NPXF2/6wfJV5OM4cY6osg+ZDx6SjDCQX/ib1pbeVD66Yrben5bFbkMndJn0fuS5xYnlC00XvkFhU+t7iI+0A+DJkzEEd/gmg3/s3PZIoJubPsHrFSV+keY4abWezvT+oKpM8+9IYlLjwqGIxH05MiJPtuc/icW7B8cdjJOcxxSZWmNVuUQwCIhPkuDGHC+pdHr/lE15R71q5+dUYTKUmhyS0RYZxnvsVHtwx3Zp3EFgu7X5Gx7fsI2fRP/yOsIb3Sfo6qMo4/Av4lcFEjia/OI65Xp+P09rGGdLeo2KF2DfQ8FrY0wAFvNPHp9/1gATbb+lpvu8vfGrZVjxCF69HNrhaMyyuhzWWKB+EkEEkiJ+8H7jmojxb09QILRc0x5EHI8TLAywRkWGhTIVocv1r/0TFSmY3rCmoXiTa3X/5/VXLEB+mwBfBNt9Qq2/aATgWBIpOA2hDyfPd3tqz3aYSRTIV7GQZbpmpN+KvfrWXGbX6V1H9bm60aw1tyiehUtB6/9mWyKdapKiwGgXn1JpTV1lgHVx3SIwT900ON82xKSBDURJ9ckYbgksDkhehm+ZvrY3TQzIc8GoaW5/StdCxBoYLifKY7hwj6aL3KYPUQAg19SfJ8ORDhBNQo77xysUzmIoN/Vf09rv4yqOcmn+SWVnkZWk+095mGThigQ83hpmJftsIZShcnPH9O+Bhi7N6ZiqeGM1mSZT0fhVA5iiziIdZPSBoyPxra0N60/urvx16ezV18rTuQYyShqNXPZ1pj1W1yl2M77P9WVegp815Ow9FfHrS2JNelg6rucDqSglSpnqmDp6NgcApqZaKzsWOo+tqW4bgpAOVBq497FFRFYqV3LItbIKXUd8g8/ZXgVwbNiiNn14f/P2aS8+ICVGlEYKJjSIl+55TbgkAOsf6mB3LiN1MvJaEnIAVeDWGw20nHI8ot7v7gsRxMj7AyDtKDpapVWL4IIR9+TnxVWcMIRh2CeVJEksi1ZometD7oZxRCg6LF/mPn5b+7tG5UFuMA+pWjw+jGJq7ysDl7JPYeORYXx3pK6LtmO0nwCtwY34GI81ANnZ8qnchQt2tVFrKUoHsK6BuEMnhnJNzNUJlKC91oYeI6T5ZcXiT311358T9qnVdNqNYD/PR535DN16v0aDPMtEhQL4QrXk3sDXVCnfuA1Iec4u2J1gn1+63LR4Yzz6vkEsozOEppnmltEAe0zaOCHQ+8OrIWznQe2RYuLn4hpB6ppNgAuAx8MPkngI62GtRB8PWVjLknNOpOOz1m59S4h9iPl0sX7/pmzl6VDKOUUecCVDWn87pOgZlwujJPozlfhfvFkdocT63IqWKWn7uR7na9DMewBD9uQf0mBqLub9q52mG5ZVYnYasuu0f4kU7YBw09O12FP59MxvBorMueOSUdlCQuPEt01e/7VLrZ08KZf/9eZX3598o6gUa2ccWlKhJFoHQnVAwNCHbgoxoPC9Y24xccobmPAQHd57RhFrvcwo9WukhQmRq9B2Hvmaa3BCuElk3co2txVJ12O7AOqPrpKzaCSP9lA2YAfkyZRJO4R2a/nke4Bq0Ox9ROO91heOGRgBSuWFHy+Cslu1iggOjPrN95lpvVQ2lshEdIifeIUy1p2n2QYfGf7/gZw4M7lgVgcTzXtlpD/AP+rWmPUCRjytei0rpojTSzppOOzfUYrmDNgtjzWYuXeQfZVOx/iAAJgwdf+IAOf/EAHP/iADn/xABz/4maC7+kR0Lph9c+4C1BwSLzCHJleumai7aDojx2XtSWsMK32TvS3l9ILMFrwHD3uicgN/9gIlGq+zFsBwf93RzpzNbWa8N2JNc7QviLdHkqiouJnH7lerCqlSbBPjE2OZ8XEN3bGhxcSPro6HJjNJHLyXVNazIp/DRx+xCUWFt8fiOkiQu33ThcyQT7ERfPQTQLxoHFhvvMWuaqpt1gzEWXfERtjDNoZzVOlwFQ3ikf5Kqv2VvQrcXEP2u2zp2VgEoeXnLQOqCjEkWmg4FIywc6CRmT2Mh4E00A1oky8TlQHnVgC/Bp2bNSTbW+FVIIyL790aafpTnaiWHarCoeAr1Ma0dADFS5DMykDniilmocVtbzytxb85DHcwFZRF4d2aRkyysn+IyOpb3bdGPt5CFmtM2zugLB5a7BC8x6wXNVMPUFOGH1NWcRfhTgfo3h/ZVdxw2QJIil6ZUpvHHNr5RIQ1zC7Cl8VM0SsgGdfYq10AaKFhhaPQbxKKpAUZU3v8YB5lOVjeYYJMJ97jbobM2y1uNZKp5hZqkMkFkqoqckqfJHcsYg8U/GirfSZCu+gOhpyqTNH3kPrLKE/Dv7LpHrkA1GWWySmHEIvJxGCYXou3mcW9OxK8qTxsI5H3U5SZCKpJ+Wgw1WKJH1hzHnBJS720yu4oqt92FTZ404MqgL0WQCbX9+bnfFS9dwmtg5xrkpLumqZ3jKmtgGQhsh96Rz7bf7GbNxMEHwoF2HgyyxKNvFHjOVYt4jXTb2w9dCIVUIyB6SEHUocUIeTqSG3WxgC4BzKn5KMUnAkmHSPHVZ9C1ZbRy/8lWCzSSWGEFapJBkLnpyjZLfa6cqrXgtliyIgXWnuTkKomR5q4TJl9lETFD1M+YLDaOs9Dae3CG++2a3zOifE4jqelaEEWtvh1jyZZ5dkMjAvU8nwn9giqSS42hwUqL3nWkN6aD+BH7ZQfFn5YB23hWqZggNVJx2UTCtAW16NL1JmMD35D1Hf1zOBfQhgM4LsGxzLbs3wjGR4PESDJJSvlKPYAQdSw7kzox1R0SU5SN4gAAGBU8Lg5/8QAKRvEAFI3iACkbxABSOEUSsQGAE8MvJPg6OQrIaB6mhfi5xPxoAPnvXt1XmwwAAAAAAA==" alt="Just Firuza">
+                <svg class="hat" viewBox="0 0 64 56" aria-hidden="true"><path d="M8 44C10 16 28 4 52 8c-9 6-9 19-5 32z" fill="#e53e4d"/><rect x="2" y="40" width="50" height="12" rx="6" fill="#fff"/><circle cx="53" cy="9" r="6" fill="#fff"/></svg>
+            </div>
+        </div>
         <div class="searchbar">
             <input type="text" id="searchInput" placeholder="Название песни или артист">
             <button class="primary" id="searchBtn" onclick="searchTrack()"><svg class="i"><use href="#i-search"/></svg>Найти</button>
@@ -206,6 +248,10 @@
             <span>Скрывать моё прослушивание от друзей</span>
             <span class="switch"><input type="checkbox" id="privacyToggle"><span class="slider"></span></span>
         </label>
+        <label class="switch-row">
+            <span>Новогоднее оформление</span>
+            <span class="switch"><input type="checkbox" id="nyToggle"><span class="slider"></span></span>
+        </label>
         <div id="statsText" class="sgrid muted">Загрузка...</div>
         <h2>Время по трекам</h2>
         <select id="statSort">
@@ -224,6 +270,7 @@
         </div>
         <input type="file" id="wallInput" accept="image/*" style="display:none;">
         <div id="wallMsg" class="muted" style="margin-top:6px;"></div>
+        <div class="credit">Сделано <span class="pill">Ethan Bytes</span></div>
     </section>
 
     <div id="playerCard" style="display:none;">
@@ -922,6 +969,7 @@
 
         async function loadOfflineTracks() {
             offlineTracks = await getAll("tracks");
+            document.getElementById("pillTracks").textContent = "Офлайн: " + offlineTracks.length;
             renderOffline();
             renderArtists();
             loadPlaylists();
@@ -1429,6 +1477,7 @@
             deep: "radial-gradient(circle at 50% -10%,#16507a 0,#0a1422 65%)",
             forest: "linear-gradient(200deg,#0a1a18,#0f3a30 60%,#0a1422)",
             aurora: "radial-gradient(circle at 15% 10%,#0f6b52 0,transparent 45%),radial-gradient(circle at 90% 35%,#1b4d7a 0,transparent 50%),#0a1422",
+            newyear: "radial-gradient(circle at 20% 8%,rgba(255,255,255,.16) 0,transparent 2%),radial-gradient(circle at 75% 18%,rgba(255,255,255,.14) 0,transparent 1.6%),radial-gradient(circle at 45% 32%,rgba(255,255,255,.12) 0,transparent 1.4%),linear-gradient(180deg,#071428,#0f2a3f 60%,#0a3a30)",
             night: "linear-gradient(180deg,#04070d,#0b1626)"
         };
         function getWall() { try { return localStorage.getItem("wall") || "navy"; } catch (e) { return "navy"; } }
@@ -1567,6 +1616,65 @@
                 box.innerText = "Не удалось загрузить список друзей";
             }
         }
+
+        // ---------- Новогоднее оформление ----------
+        let nyOn = true;
+        try { nyOn = localStorage.getItem("newYear") !== "0"; } catch (e) {}
+        const snowCv = document.getElementById("snow");
+        const sctx = snowCv.getContext("2d");
+        let flakes = [];
+        let snowRaf = 0;
+        function sizeSnow() { snowCv.width = window.innerWidth; snowCv.height = window.innerHeight; }
+        function startSnow() {
+            if (snowRaf || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            sizeSnow();
+            flakes = Array.from({ length: 42 }, () => ({
+                x: Math.random() * snowCv.width, y: Math.random() * snowCv.height,
+                r: 1 + Math.random() * 2.2, v: 0.4 + Math.random() * 0.9, d: Math.random() * 6.28
+            }));
+            const tick = () => {
+                sctx.clearRect(0, 0, snowCv.width, snowCv.height);
+                sctx.fillStyle = "rgba(255,255,255,.8)";
+                for (const f of flakes) {
+                    f.y += f.v; f.d += 0.01; f.x += Math.sin(f.d) * 0.4;
+                    if (f.y > snowCv.height + 4) { f.y = -4; f.x = Math.random() * snowCv.width; }
+                    sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, 6.283); sctx.fill();
+                }
+                snowRaf = requestAnimationFrame(tick);
+            };
+            tick();
+        }
+        function stopSnow() { cancelAnimationFrame(snowRaf); snowRaf = 0; sctx.clearRect(0, 0, snowCv.width, snowCv.height); }
+        function applyNY() {
+            document.body.classList.toggle("ny", nyOn);
+            if (nyOn) startSnow(); else stopSnow();
+        }
+        (function buildGarland() {
+            const g = document.getElementById("garland");
+            const cols = ["#ff5d5d", "#ffd166", "#5be3a5", "#6ab7ff"];
+            for (let i = 0; i < 16; i++) {
+                const b = document.createElement("i");
+                b.style.setProperty("--c", cols[i % 4]);
+                b.style.animationDelay = (i * 0.25) + "s";
+                g.appendChild(b);
+            }
+            const now = new Date();
+            const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+            document.getElementById("pillNy").textContent = "Новый " + year;
+        })();
+        document.addEventListener("visibilitychange", () => {
+            if (!nyOn) return;
+            if (document.hidden) { cancelAnimationFrame(snowRaf); snowRaf = 0; } else startSnow();
+        });
+        window.addEventListener("resize", () => { if (snowRaf) sizeSnow(); });
+        const nyToggle = document.getElementById("nyToggle");
+        nyToggle.checked = nyOn;
+        nyToggle.addEventListener("change", () => {
+            nyOn = nyToggle.checked;
+            try { localStorage.setItem("newYear", nyOn ? "1" : "0"); } catch (e) {}
+            applyNY();
+        });
+        applyNY();
 
         initTgProfile();
         loadStats();
