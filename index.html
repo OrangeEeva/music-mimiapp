@@ -142,6 +142,57 @@
         @keyframes tw { 50% { opacity: .35; } }
         @media (prefers-reduced-motion: reduce) { #garland i { animation: none; } }
         body.ny .sticker img { border-color: #ffd166; }
+
+        /* Fommy themes */
+        body[data-theme="warm"] {
+            --ink:#241d19; --panel:rgba(67,49,39,.78); --line:rgba(255,225,195,.16);
+            --text:#f8eadb; --muted:#c4aa96; --accent:#e39a62; --accent-d:#9e5e3d;
+        }
+        body[data-theme="warm"] #wall { background-image:radial-gradient(circle at 15% 0%,#6b4635 0,transparent 42%),linear-gradient(155deg,#241d19,#38291f 60%,#4a3024) !important; }
+        body[data-theme="warm"] #playerCard, body[data-theme="warm"] nav, body[data-theme="warm"] .modal { background:rgba(47,34,27,.94); }
+        body[data-theme="warm"] nav button.active { color:#f0b27e; }
+        body[data-theme="warm"] .qrow.cur .tt { color:#f0b27e; }
+        body[data-theme="retro"] {
+            --ink:#17131b; --panel:rgba(39,31,49,.88); --line:rgba(220,190,255,.22);
+            --text:#f4eaff; --muted:#b6a4c9; --accent:#d47cff; --accent-d:#7844a0;
+            font-family:"Courier New",monospace;
+        }
+        body[data-theme="retro"] #wall { background-image:linear-gradient(135deg,rgba(18,12,28,.92),rgba(52,32,68,.88)),repeating-linear-gradient(0deg,transparent 0 19px,rgba(224,170,255,.07) 20px),repeating-linear-gradient(90deg,transparent 0 19px,rgba(224,170,255,.07) 20px) !important; }
+        body[data-theme="retro"] button, body[data-theme="retro"] input, body[data-theme="retro"] select,
+        body[data-theme="retro"] .acc-card, body[data-theme="retro"] #searchResults,
+        body[data-theme="retro"] #offlineList, body[data-theme="retro"] #playlists,
+        body[data-theme="retro"] #uploadsList, body[data-theme="retro"] #artists,
+        body[data-theme="retro"] #trackStats, body[data-theme="retro"] .hint, body[data-theme="retro"] .sc,
+        body[data-theme="retro"] #playerCard { border-radius:5px; }
+        body[data-theme="retro"] nav button.active { color:#e5a7ff; }
+        body[data-theme="retro"] .hero h1, body[data-theme="retro"] h1, body[data-theme="retro"] h2 { letter-spacing:.04em; }
+        .theme-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:8px 0 16px; }
+        .theme-choice { min-height:66px; flex-direction:column; padding:9px 5px; font-size:12px; }
+        .theme-choice.active { outline:2px solid var(--accent); color:var(--text); }
+        .theme-dot { width:25px; height:25px; border-radius:50%; border:1px solid var(--line); }
+        .search-history { margin-top:8px; display:none; }
+        .search-history.show { display:block; }
+        .search-history-head { display:flex; align-items:center; justify-content:space-between; margin:4px 0; }
+        .history-chip { margin:3px 5px 3px 0; padding:7px 10px; font-size:12px; }
+        #listenCalendar { margin-top:8px; padding:12px; }
+        .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+        .calendar-day { aspect-ratio:1; border-radius:5px; background:var(--panel); border:1px solid var(--line); min-width:0; }
+        .calendar-day[data-level="1"] { background:color-mix(in srgb,var(--accent) 28%,var(--panel)); }
+        .calendar-day[data-level="2"] { background:color-mix(in srgb,var(--accent) 52%,var(--panel)); }
+        .calendar-day[data-level="3"] { background:color-mix(in srgb,var(--accent) 78%,var(--panel)); }
+        .calendar-day.today { outline:1px solid var(--accent); }
+        .calendar-months { display:flex; justify-content:space-between; color:var(--muted); font-size:10px; margin-bottom:6px; }
+        .calendar-legend { display:flex; align-items:center; justify-content:flex-end; gap:4px; margin-top:8px; font-size:10px; color:var(--muted); }
+        .calendar-legend i { width:10px; height:10px; border-radius:3px; background:var(--panel); border:1px solid var(--line); }
+        .calendar-legend i:nth-of-type(2) { background:color-mix(in srgb,var(--accent) 28%,var(--panel)); }
+        .calendar-legend i:nth-of-type(3) { background:color-mix(in srgb,var(--accent) 52%,var(--panel)); }
+        .calendar-legend i:nth-of-type(4) { background:color-mix(in srgb,var(--accent) 78%,var(--panel)); }
+        #playerCover { transition:transform .35s ease; }
+        body.player-playing #playerCover { animation:coverSpin 9s linear infinite; border-radius:50%; }
+        @keyframes coverSpin { to { transform:rotate(360deg); } }
+        .sticker { cursor:pointer; }
+        .sticker:active { transform:rotate(0deg) scale(.96); }
+        @media (prefers-reduced-motion: reduce) { body.player-playing #playerCover { animation:none; } }
     </style>
 </head>
 <body>
@@ -183,7 +234,7 @@
                     <span class="pill pill-ny" id="pillNy">Новый год</span>
                 </div>
             </div>
-            <div class="sticker">
+            <div class="sticker" id="secretSticker" role="button" tabindex="0" aria-label="Секрет Fommy">
                 <img src="data:image/webp;base64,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" alt="Just Firuza">
                 <svg class="hat" viewBox="0 0 64 56" aria-hidden="true"><path d="M8 44C10 16 28 4 52 8c-9 6-9 19-5 32z" fill="#e53e4d"/><rect x="2" y="40" width="50" height="12" rx="6" fill="#fff"/><circle cx="53" cy="9" r="6" fill="#fff"/></svg>
             </div>
@@ -192,6 +243,7 @@
             <input type="text" id="searchInput" placeholder="Название песни или артист">
             <button class="primary" id="searchBtn" onclick="searchTrack()"><svg class="i"><use href="#i-search"/></svg>Найти</button>
         </div>
+        <div id="searchHistory" class="search-history"></div>
         <div id="status" class="muted"></div>
         <div id="searchResults"></div>
         <p class="hint muted">Найденный трек сразу заиграет. Кнопка загрузки в плеере сохранит его в память телефона для прослушивания без интернета.</p>
@@ -253,6 +305,12 @@
             <span class="switch"><input type="checkbox" id="nyToggle"><span class="slider"></span></span>
         </label>
         <div id="statsText" class="sgrid muted">Загрузка...</div>
+        <h2>Listen calendar</h2>
+        <div id="listenCalendar" class="sc">
+            <div class="calendar-months"><span>35 последних дней</span><span id="calendarTotal">0 мин</span></div>
+            <div class="calendar-grid" id="calendarGrid"></div>
+            <div class="calendar-legend"><span>Меньше</span><i></i><i></i><i></i><i></i><span>Больше</span></div>
+        </div>
         <h2>Время по трекам</h2>
         <select id="statSort">
             <option value="most">Больше всего слушал</option>
@@ -262,6 +320,13 @@
         <h2>Что слушают друзья (за сутки)</h2>
         <button onclick="shareInvite()" style="width:100%;"><svg class="i"><use href="#i-plus"/></svg>Пригласить друга</button>
         <div id="friendsList" class="muted">Загрузка...</div>
+        <h2>Оформление</h2>
+        <div class="muted">Выбери настроение Fommy. Настройка сохраняется на этом устройстве.</div>
+        <div class="theme-options" id="themeOptions">
+            <button class="theme-choice" data-theme-choice="default"><span class="theme-dot" style="background:linear-gradient(135deg,#0a1422,#1f9d6e);"></span>Стандартная</button>
+            <button class="theme-choice" data-theme-choice="warm"><span class="theme-dot" style="background:linear-gradient(135deg,#241d19,#e39a62);"></span>Warm / Cozy</button>
+            <button class="theme-choice" data-theme-choice="retro"><span class="theme-dot" style="background:linear-gradient(135deg,#17131b,#d47cff);"></span>Retro · losercore</button>
+        </div>
         <h2>Обои</h2>
         <div class="swatches" id="swatches"></div>
         <div class="row">
@@ -519,6 +584,8 @@
         function playTrack(title, url, canSave, cover) {
             document.getElementById("playerCard").style.display = "block";
             document.getElementById("trackTitle").innerText = title;
+            clearTimeout(remarkTimer);
+            document.getElementById("trackTitle").classList.remove("remark-title");
             commitListen();
             acc = 0;
             playStart = 0;
@@ -540,6 +607,54 @@
             if ("mediaSession" in navigator) {
                 navigator.mediaSession.metadata = new MediaMetadata({ title: title, artist: "Music Mini App", artwork: cover ? [{ src: cover }] : [] });
             }
+        }
+
+        // ---------- Маленькие секреты и реплики плеера ----------
+        const fommyRemarks = [
+            "Опять музыкальная сессия?", "Fommy одобряет этот выбор", "Неплохой вкус.",
+            "Сегодня хороший день для музыки", "Ты помнишь про остальные треки?", "На повтор? Я не осуждаю.",
+            "Музыка — лучший фон для мыслей", "Ещё один трек и всё?", "Ночной режим души активирован",
+            "Этот трек что-то напоминает…", "Fommy на связи", "Время немного пожить в музыке"
+        ];
+        let remarkTimer = 0;
+        function maybeShowPlayerRemark() {
+            if (Math.random() >= 0.20) return;
+            const title = document.getElementById("trackTitle");
+            if (!title) return;
+            const actual = listenTitle || title.textContent;
+            title.textContent = fommyRemarks[Math.floor(Math.random() * fommyRemarks.length)];
+            title.classList.add("remark-title");
+            clearTimeout(remarkTimer);
+            remarkTimer = setTimeout(() => {
+                title.textContent = actual;
+                title.classList.remove("remark-title");
+            }, 3600);
+        }
+        const sticker = document.getElementById("secretSticker");
+        let secretLoading = false;
+        async function tapSecretSticker() {
+            if (secretLoading) return;
+            secretLoading = true;
+            setStatus("Fommy found something...");
+            try {
+                const res = await api(`/search?query=${encodeURIComponent("Just Monika DDLC")}&limit=10`);
+                const data = await res.json();
+                if (!res.ok) throw new Error();
+                const raw = Array.isArray(data) ? data : (data.results || data.items || [data]);
+                const found = raw.filter(r => r && (r.file_url || r.url)).map(r => ({
+                    type:"search", title:r.title || "Just Monika", url:r.file_url || r.url,
+                    cover:r.cover || null, artist:r.artist || "Monika", duration:r.duration || 0
+                }));
+                const match = found.find(x => /just\s*monika|monika/i.test(x.title)) || found[0];
+                if (!match) throw new Error();
+                startQueue([match], 0);
+                setStatus("Secret unlocked ♡");
+            } catch (e) { setStatus("Секрет пока не найден. Попробуй позже."); }
+            finally { secretLoading = false; }
+        }
+        if (sticker) {
+            sticker.addEventListener("click", tapSecretSticker);
+            sticker.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapSecretSticker(); } });
         }
 
         function shuffleTail(items, keepIdx) {
@@ -748,6 +863,15 @@
             ms.setActionHandler("seekforward", () => { player.currentTime += 10; });
         }
 
+        // ---------- Случайные фразы Fommy: 3% + 2% ----------
+        (function chooseFommyPhrase() {
+            const roll = Math.floor(Math.random() * 100);
+            const eyebrow = document.querySelector(".eyebrow");
+            if (!eyebrow) return;
+            if (roll < 3) eyebrow.textContent = "Just Firuza!";
+            else if (roll < 5) eyebrow.textContent = "Absolute and I look it";
+        })();
+
         // ---------- Поиск ----------
         let searchItems = [];
 
@@ -782,8 +906,10 @@
 
                 if (!searchItems.length) {
                     setStatus("Ничего не найдено");
+                    rememberSearch(query);
                     return;
                 }
+                rememberSearch(query);
                 setStatus(`Найдено вариантов: ${searchItems.length}`);
                 renderSearchResults();
             } catch (err) {
@@ -855,6 +981,38 @@
         document.getElementById("searchInput").addEventListener("keydown", e => {
             if (e.key === "Enter") searchTrack();
         });
+        document.getElementById("searchInput").addEventListener("focus", renderSearchHistory);
+        document.getElementById("searchInput").addEventListener("input", () => {
+            if (!document.getElementById("searchInput").value.trim()) renderSearchHistory();
+            else document.getElementById("searchHistory").classList.remove("show");
+        });
+
+        // ---------- История поиска (последние 10 запросов, локально) ----------
+        function getSearchHistory() {
+            try { const a = JSON.parse(localStorage.getItem("fommySearchHistory") || "[]"); return Array.isArray(a) ? a.slice(0,10) : []; }
+            catch (e) { return []; }
+        }
+        function rememberSearch(query) {
+            if (!query) return;
+            const next = [query, ...getSearchHistory().filter(x => x.toLowerCase() !== query.toLowerCase())].slice(0,10);
+            try { localStorage.setItem("fommySearchHistory", JSON.stringify(next)); } catch (e) {}
+            renderSearchHistory();
+        }
+        function renderSearchHistory() {
+            const box = document.getElementById("searchHistory");
+            const input = document.getElementById("searchInput");
+            if (!box || input.value.trim()) { if (box) box.classList.remove("show"); return; }
+            const items = getSearchHistory();
+            if (!items.length) { box.classList.remove("show"); box.innerHTML = ""; return; }
+            box.innerHTML = '<div class="search-history-head"><span class="muted">Недавние запросы</span><button class="small-btn" id="clearSearchHistory">Очистить</button></div>';
+            items.forEach(q => {
+                const b = document.createElement("button"); b.className = "history-chip"; b.textContent = q;
+                b.onclick = () => { input.value = q; searchTrack(); };
+                box.appendChild(b);
+            });
+            box.querySelector("#clearSearchHistory").onclick = () => { try { localStorage.removeItem("fommySearchHistory"); } catch(e){} renderSearchHistory(); };
+            box.classList.add("show");
+        }
 
         async function sendStat(title) {
             try {
@@ -1374,8 +1532,54 @@
         function pendingSet(o) { try { localStorage.setItem("pendingListen", JSON.stringify(o)); } catch (e) {} }
         let playStart = 0;
         let pendingPlayTitle = "";
+        function getCalendarData() {
+            try { return JSON.parse(localStorage.getItem("fommyListenCalendar") || "{}"); } catch (e) { return {}; }
+        }
+        function recordCalendarSeconds(seconds) {
+            if (!(seconds > 0)) return;
+            const now = new Date();
+            const key = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+            const data = getCalendarData();
+            data[key] = (data[key] || 0) + seconds;
+            const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 45);
+            Object.keys(data).forEach(k => { if (new Date(k) < cutoff) delete data[k]; });
+            try { localStorage.setItem("fommyListenCalendar", JSON.stringify(data)); } catch (e) {}
+        }
+        function renderListenCalendar() {
+            const grid = document.getElementById("calendarGrid");
+            if (!grid) return;
+            const data = getCalendarData();
+            const today = new Date();
+            const days = [];
+            let total = 0, max = 0;
+            for (let i=34; i>=0; i--) {
+                const d = new Date(today); d.setDate(today.getDate()-i);
+                const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+                const sec = Math.round(data[key] || 0); total += sec; max = Math.max(max,sec);
+                days.push({d,key,sec});
+            }
+            grid.innerHTML = "";
+            const todayKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+            days.forEach(({d,key,sec}) => {
+                const cell = document.createElement("div");
+                const level = sec <= 0 ? 0 : sec < 600 ? 1 : sec < 1800 ? 2 : 3;
+                cell.className = "calendar-day" + (key === todayKey ? " today" : "");
+                cell.dataset.level = level;
+                cell.title = `${d.toLocaleDateString("ru-RU")}: ${fmtDur(sec)}`;
+                cell.setAttribute("aria-label", cell.title);
+                grid.appendChild(cell);
+            });
+            const totalEl = document.getElementById("calendarTotal");
+            if (totalEl) totalEl.textContent = total < 3600 ? `${Math.round(total/60)} мин` : `${(total/3600).toFixed(1)} ч`;
+        }
         function tickListen() {
-            if (playStart) { const n = Date.now(); acc += (n - playStart) / 1000; playStart = n; }
+            if (playStart) {
+                const n = Date.now();
+                const elapsed = Math.max(0, Math.min(30, (n - playStart) / 1000));
+                acc += elapsed;
+                recordCalendarSeconds(elapsed);
+                playStart = n;
+            }
         }
         function commitListen() {
             tickListen();
@@ -1446,7 +1650,7 @@
             setStatus(msg);
         });
         document.addEventListener("visibilitychange", () => { if (document.hidden) { commitListen(); flushListen(); } });
-        setInterval(() => { commitListen(); flushListen(); }, 20000);
+        setInterval(() => { commitListen(); flushListen(); if (document.getElementById("tab-stats").classList.contains("active")) renderListenCalendar(); }, 20000);
         try { tg.setHeaderColor("#0a1422"); tg.setBackgroundColor("#0a1422"); } catch (e) {}
 
         document.querySelectorAll("nav button").forEach(btn => {
@@ -1454,7 +1658,7 @@
                 document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b === btn));
                 document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id === "tab-" + btn.dataset.tab));
                 window.scrollTo(0, 0);
-                if (btn.dataset.tab === "stats") { commitListen(); flushListen().finally(() => { loadStats(); loadTrackStats(); loadFriendsStats(); }); }
+                if (btn.dataset.tab === "stats") { commitListen(); renderListenCalendar(); flushListen().finally(() => { loadStats(); loadTrackStats(); loadFriendsStats(); }); }
             });
         });
 
@@ -1462,8 +1666,9 @@
         const seek = document.getElementById("seek");
         const fmt = t => isFinite(t) ? Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0") : "0:00";
         playBtn.onclick = () => { if (player.paused) player.play().catch(() => {}); else player.pause(); };
-        player.addEventListener("play", () => { playBtn.innerHTML = svg("pause"); });
-        player.addEventListener("pause", () => { playBtn.innerHTML = svg("play"); });
+        player.addEventListener("play", () => { playBtn.innerHTML = svg("pause"); document.body.classList.add("player-playing"); });
+        player.addEventListener("pause", () => { playBtn.innerHTML = svg("play"); document.body.classList.remove("player-playing"); });
+        player.addEventListener("playing", maybeShowPlayerRemark);
         player.addEventListener("loadedmetadata", () => { document.getElementById("tDur").innerText = fmt(player.duration); });
         player.addEventListener("timeupdate", () => {
             document.getElementById("tCur").innerText = fmt(player.currentTime);
@@ -1542,6 +1747,28 @@
         document.getElementById("artistFilter").addEventListener("input", renderArtists);
 
         // ---------- Telegram-профиль, приватность и друзья ----------
+        // ---------- Темы Fommy: выбор хранится локально ----------
+        function getFommyTheme() {
+            try { const v = localStorage.getItem("fommyTheme"); return ["default","warm","retro"].includes(v) ? v : "default"; }
+            catch (e) { return "default"; }
+        }
+        function setFommyTheme(theme) {
+            if (!["default","warm","retro"].includes(theme)) theme = "default";
+            try { localStorage.setItem("fommyTheme", theme); } catch (e) {}
+            applyFommyTheme();
+        }
+        function applyFommyTheme() {
+            const theme = getFommyTheme();
+            document.body.dataset.theme = theme;
+            document.querySelectorAll("[data-theme-choice]").forEach(b => b.classList.toggle("active", b.dataset.themeChoice === theme));
+            try {
+                const colors = { default:["#0a1422","#0a1422"], warm:["#241d19","#241d19"], retro:["#17131b","#17131b"] }[theme];
+                tg.setHeaderColor(colors[0]); tg.setBackgroundColor(colors[1]);
+            } catch (e) {}
+        }
+        document.querySelectorAll("[data-theme-choice]").forEach(b => b.addEventListener("click", () => setFommyTheme(b.dataset.themeChoice)));
+        applyFommyTheme();
+
         function initTgProfile() {
             const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
             if (u) {
@@ -1678,6 +1905,8 @@
 
         initTgProfile();
         loadStats();
+        renderListenCalendar();
+        renderSearchHistory();
         loadFriendsStats();
         loadUploads();
     </script>
