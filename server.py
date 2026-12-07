@@ -1,4 +1,5 @@
 import os
+import collections
 import glob
 import time
 import hmac
@@ -7,20 +8,21 @@ import json
 import sqlite3
 import threading
 from datetime import datetime, timezone, timedelta
-from urllib.parse import parse_qsl, urlparse
+from urllib.parse import parse_qsl, urlparse, quote
 
 import httpx
 import yt_dlp
 import imageio_ffmpeg
 from fastapi import FastAPI, Depends, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 # ---------- Настройки (переменные окружения на Render) ----------
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 DATABASE_URL = os.environ.get("DATABASE_URL", "")  # необязательно: Postgres (Neon/Supabase)
 PUBLIC_URL = os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("PUBLIC_URL", "")
-ADMIN_ID = 7110997487
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "7110997487"))
+RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MIN", "10"))  # поисков и новых загрузок в минуту на человека
 
 DOWNLOAD_DIR = "downloads"
 FFMPEG_PATH = imageio_ffmpeg.get_ffmpeg_exe()
@@ -189,6 +191,9 @@ def get_last_track(user_id: int):
 
 
 # ---------- Проверка пользователя Telegram (initData) ----------
+LAST_UPSERT = {}
+
+
 def verify_init_data(init_data: str) -> int:
     if not BOT_TOKEN:
         raise HTTPException(500, "На сервере не задана переменная BOT_TOKEN")
@@ -211,7 +216,9 @@ def verify_init_data(init_data: str) -> int:
             raise HTTPException(401, "Данные устарели, перезапустите приложение")
         user_obj = json.loads(pairs["user"])
         uid = int(user_obj["id"])
-        upsert_user(uid, user_obj.get("username") or "", user_obj.get("first_name") or "")
+        if time.time() - LAST_UPSERT.get(uid, 0) > 60:
+            upsert_user(uid, user_obj.get("username") or "", user_obj.get("first_name") or "")
+            LAST_UPSERT[uid] = time.time()
         return uid
     except (KeyError, ValueError, json.JSONDecodeError):
         raise HTTPException(401, "Не удалось определить пользователя")
@@ -239,26 +246,18 @@ def tg_call(method: str, **params):
     return r.json()
 
 
-def fetch_cover(info, track_id):
-    """Скачивает маленькую обложку трека (только с серверов SoundCloud). Возвращает путь или None."""
-    path = os.path.join(DOWNLOAD_DIR, f"{track_id}.jpg")
-    if os.path.exists(path):
-        return f"/img/{track_id}.jpg"
-    url = info.get("thumbnail") or ""
-    host = urlparse(url).hostname or ""
-    if not (host == "sndcdn.com" or host.endswith(".sndcdn.com")):
-        return None
-    small = url.replace("-original.", "-t300x300.").replace("-large.", "-t300x300.")
-    for candidate in (small, url):
+_BOT_USERNAME = ""
+
+
+def bot_username() -> str:
+    """Имя бота для ссылок-приглашений (узнаём у Telegram один раз)."""
+    global _BOT_USERNAME
+    if not _BOT_USERNAME and BOT_TOKEN:
         try:
-            r = httpx.get(candidate, timeout=10)
-            r.raise_for_status()
-            with open(path, "wb") as f:
-                f.write(r.content)
-            return f"/img/{track_id}.jpg"
+            _BOT_USERNAME = tg_call("getMe").get("result", {}).get("username", "") or ""
         except Exception:
-            continue
-    return None
+            pass
+    return _BOT_USERNAME
 
 
 # ---------- Запуск: регистрируем вебхук бота ----------
@@ -273,6 +272,12 @@ def register_webhook():
                 allowed_updates=["message"],
             )
             print("setWebhook:", res)
+            tg_call("setMyCommands", commands=[
+                {"command": "start", "description": "Начать и список команд"},
+                {"command": "stats", "description": "Моя статистика и топ-3 трека"},
+                {"command": "lastm", "description": "Последний прослушанный трек"},
+                {"command": "friends", "description": "Что слушают друзья"},
+            ])
         except Exception as e:
             print("Не удалось поставить вебхук:", e)
 
@@ -298,60 +303,136 @@ def health():
 
 
 # ---------- Поиск на SoundCloud ----------
+RATE_BUCKETS = {}
+RATE_LOCK = threading.Lock()
+TRACK_URLS = {}  # id трека -> ссылка на страницу трека (хранится в памяти сервера)
+DL_LOCKS = {}
+DL_LOCKS_GUARD = threading.Lock()
+DL_SEMAPHORE = threading.Semaphore(2)  # одновременно качаем не больше двух треков
+
+YDL_DOWNLOAD_OPTS = {
+    "format": "bestaudio/best",
+    "outtmpl": f"{DOWNLOAD_DIR}/%(id)s.%(ext)s",
+    "noplaylist": True,
+    "quiet": True,
+    "ffmpeg_location": FFMPEG_PATH,
+    "postprocessors": [{
+        "key": "FFmpegExtractAudio",
+        "preferredcodec": "mp3",
+        "preferredquality": "192",
+    }],
+}
+
+
+def rate_limit(user_id: int, bucket: str, limit: int = RATE_LIMIT, window: int = 60):
+    """Не больше `limit` обращений за `window` секунд на человека. Админ без лимита."""
+    if user_id == ADMIN_ID:
+        return
+    key = f"{bucket}:{user_id}"
+    now = time.time()
+    with RATE_LOCK:
+        dq = RATE_BUCKETS.setdefault(key, collections.deque())
+        while dq and now - dq[0] > window:
+            dq.popleft()
+        if len(dq) >= limit:
+            wait = int(window - (now - dq[0])) + 1
+            raise HTTPException(429, f"Слишком часто. Подожди {wait} сек.")
+        dq.append(now)
+        if len(RATE_BUCKETS) > 5000:
+            for k in [k for k, v in RATE_BUCKETS.items() if not v or now - v[-1] > window]:
+                RATE_BUCKETS.pop(k, None)
+
+
+def play_token(track_id: str, user_id: int) -> str:
+    msg = f"{track_id}:{user_id}".encode()
+    return hmac.new(WEBHOOK_SECRET.encode(), msg, hashlib.sha256).hexdigest()[:16]
+
+
+def cover_proxy(url):
+    host = urlparse(url or "").hostname or ""
+    if not (host == "sndcdn.com" or host.endswith(".sndcdn.com")):
+        return None
+    url = url.replace("-original.", "-t300x300.").replace("-large.", "-t300x300.")
+    return "/cover?u=" + quote(url, safe="")
+
+
 @app.get("/search")
-def search_music(query: str, user_id: int = Depends(current_user)):
+def search_music(query: str, limit: int = 10, user_id: int = Depends(current_user)):
     query = query.strip()
     if not query:
         raise HTTPException(400, "Пустой запрос")
-
+    rate_limit(user_id, "search")
+    limit = max(1, min(limit, 15))
     cleanup_old_files()
 
-    ydl_opts = {
-        "format": "bestaudio/best",
-        "outtmpl": f"{DOWNLOAD_DIR}/%(id)s.%(ext)s",
-        "noplaylist": True,
-        "quiet": True,
-        "ffmpeg_location": FFMPEG_PATH,
-        "postprocessors": [{
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": "mp3",
-            "preferredquality": "192",
-        }],
-    }
-
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            result = ydl.extract_info(f"scsearch1:{query}", download=False)
-            entries = result.get("entries") or []
-            if not entries:
-                raise HTTPException(404, "Ничего не найдено")
-
-            info = entries[0]
-            track_id = str(info["id"])
-            path = os.path.join(DOWNLOAD_DIR, f"{track_id}.mp3")
-
-            if not os.path.exists(path):
-                ydl.download([info.get("webpage_url") or info["original_url"]])
-    except HTTPException:
-        raise
+        with yt_dlp.YoutubeDL({"quiet": True, "extract_flat": True, "skip_download": True}) as ydl:
+            result = ydl.extract_info(f"scsearch{limit}:{query}", download=False)
     except Exception as e:
-        raise HTTPException(502, f"Не удалось получить трек: {e}")
+        raise HTTPException(502, f"Поиск не удался: {e}")
 
-    return {
-        "id": track_id,
-        "title": info.get("title", "Без названия"),
-        "file_url": f"/audio/{track_id}.mp3",
-        "cover": fetch_cover(info, track_id),
-        "artist": info.get("uploader") or info.get("artist") or "",
-    }
+    out = []
+    for e in (result.get("entries") or []):
+        tid = str(e.get("id") or "")
+        url = e.get("url") or e.get("webpage_url")
+        if not tid.isdigit() or not url:
+            continue
+        TRACK_URLS[tid] = url
+        thumbs = e.get("thumbnails") or []
+        thumb = e.get("thumbnail") or (thumbs[-1].get("url") if thumbs else None)
+        out.append({
+            "id": tid,
+            "title": e.get("title") or "Без названия",
+            "artist": e.get("uploader") or e.get("artist") or "",
+            "duration": int(e.get("duration") or 0),
+            "cover": cover_proxy(thumb),
+            "file_url": f"/play/{tid}?t={play_token(tid, user_id)}&u={user_id}",
+        })
+    if len(TRACK_URLS) > 1000:
+        TRACK_URLS.clear()
+    if not out:
+        raise HTTPException(404, "Ничего не найдено")
+    return out
 
 
-@app.get("/img/{filename}")
-def get_img(filename: str):
-    path = os.path.join(DOWNLOAD_DIR, os.path.basename(filename))
-    if not os.path.isfile(path):
-        raise HTTPException(404, "Файл не найден")
-    return FileResponse(path, media_type="image/jpeg")
+@app.get("/play/{track_id}")
+def play_track_file(track_id: str, t: str = "", u: int = 0):
+    """Скачивает трек при первом обращении и отдаёт mp3. Ссылку выдаёт /search (с подписью на человека)."""
+    if not track_id.isdigit() or not hmac.compare_digest(t.encode(), play_token(track_id, u).encode()):
+        raise HTTPException(403, "forbidden")
+    path = os.path.join(DOWNLOAD_DIR, f"{track_id}.mp3")
+    with DL_LOCKS_GUARD:
+        lock = DL_LOCKS.setdefault(track_id, threading.Lock())
+    with lock:  # один трек качается один раз, параллельные запросы ждут
+        if not os.path.exists(path):
+            rate_limit(u, "download")  # лимит считаем только на новые загрузки, не на повторы
+            url = TRACK_URLS.get(track_id) or f"https://api.soundcloud.com/tracks/{track_id}"
+            try:
+                with DL_SEMAPHORE:
+                    with yt_dlp.YoutubeDL(dict(YDL_DOWNLOAD_OPTS)) as ydl:
+                        ydl.download([url])
+            except Exception as e:
+                raise HTTPException(502, f"Не удалось получить трек: {e}")
+    if not os.path.exists(path):
+        raise HTTPException(502, "Трек не скачался")
+    return FileResponse(path, media_type="audio/mpeg")
+
+
+@app.get("/cover")
+def cover(u: str):
+    parsed = urlparse(u)
+    host = parsed.hostname or ""
+    if parsed.scheme not in ("http", "https") or not (host == "sndcdn.com" or host.endswith(".sndcdn.com")):
+        raise HTTPException(400, "bad url")
+    try:
+        r = httpx.get(u, timeout=10, follow_redirects=False)
+        r.raise_for_status()
+    except Exception:
+        raise HTTPException(502, "cover error")
+    ctype = r.headers.get("content-type", "")
+    if not ctype.startswith("image/"):
+        raise HTTPException(502, "not an image")
+    return Response(r.content, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/audio/{filename}")
@@ -432,7 +513,9 @@ def get_privacy(user_id: int = Depends(current_user)):
         (user_id,),
         fetch="one",
     )
-    return {"hidden": bool(row[0]) if row else False}
+    name = bot_username()
+    invite = f"https://t.me/{name}?start=friend_{user_id}" if name else ""
+    return {"hidden": bool(row[0]) if row else False, "invite": invite}
 
 
 @app.post("/privacy")
