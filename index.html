@@ -114,6 +114,8 @@
         .srow:last-child { border-bottom: none; }
         .sm { text-align: right; font-weight: 700; white-space: nowrap; }
         .sm span { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+        #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(138px + env(safe-area-inset-bottom, 0px)); background: rgba(12,28,44,.96); border: 1px solid var(--line); border-radius: 12px; padding: 9px 14px; font-size: 13px; z-index: 30; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; text-align: center; }
+        #toast.show { opacity: 1; }
     </style>
 </head>
 <body>
@@ -139,6 +141,7 @@
 <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-8.6C.9 9.1 2.7 5 6.5 5c2.1 0 3.6 1.1 5.5 3.1C13.9 6.1 15.4 5 17.5 5 21.3 5 23.1 9.1 21.3 12.4 19 16.6 12 21 12 21z"/></symbol>
 </svg>
     <section class="tab active" id="tab-home">
@@ -210,7 +213,8 @@
             <option value="least">Меньше всего слушал</option>
         </select>
         <div id="trackStats" class="muted">Пока нет данных</div>
-        <h2>Что слушают друзья</h2>
+        <h2>Что слушают друзья (за сутки)</h2>
+        <button onclick="shareInvite()" style="width:100%;"><svg class="i"><use href="#i-plus"/></svg>Пригласить друга</button>
         <div id="friendsList" class="muted">Загрузка...</div>
         <h2>Обои</h2>
         <div class="swatches" id="swatches"></div>
@@ -256,6 +260,11 @@
                 <input type="text" id="editTitle" placeholder="Название трека">
                 <label class="field-lbl" for="editArtist">Автор</label>
                 <input type="text" id="editArtist" placeholder="Исполнитель (необязательно)">
+                <div class="row" style="margin-top:12px;">
+                    <button onclick="editAction('cover')"><svg class="i"><use href="#i-image"/></svg>Обложка</button>
+                    <button onclick="editAction('playlist')"><svg class="i"><use href="#i-folder"/></svg>В плейлист</button>
+                    <button class="del-btn" onclick="editAction('delete')"><svg class="i"><use href="#i-close"/></svg>Удалить</button>
+                </div>
                 <div class="row" style="margin-top:14px;">
                     <button onclick="closeModal('editModal')">Отмена</button>
                     <button class="primary" onclick="saveTrackEdit()">Сохранить</button>
@@ -263,6 +272,8 @@
             </div>
         </div>
     </div>
+
+    <div id="toast"></div>
 
     <nav>
         <button data-tab="home" class="active"><svg class="i"><use href="#i-search"/></svg>Поиск</button>
@@ -339,17 +350,24 @@
 
         function setStatus(text) {
             document.getElementById("status").innerText = text;
+            if (text && !document.getElementById("tab-home").classList.contains("active")) {
+                const t = document.getElementById("toast");
+                t.innerText = text;
+                t.classList.add("show");
+                clearTimeout(window._toastT);
+                window._toastT = setTimeout(() => t.classList.remove("show"), 2500);
+            }
         }
 
         const svg = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
-        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image"), "✎": svg("edit"), "↑": svg("up"), "↓": svg("down"), "♥": svg("heart"), "⬇": svg("download") };
+        const ICON = { "📁": svg("folder"), "✕": svg("close"), "🖼": svg("image"), "✎": svg("edit"), "↑": svg("up"), "↓": svg("down"), "♥": svg("heart"), "⬇": svg("download"), "⋯": svg("more") };
 
         // ---------- Обложки и авторы ----------
         function thumb(title, data) {
             const d = document.createElement("div");
             d.className = "cov";
             if (data) {
-                d.style.backgroundImage = `url("${data}")`;
+                d.style.backgroundImage = `url("${String(data).replace(/["\\\n\r]/g, "")}")`;
             } else {
                 let h = 0;
                 for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) % 360;
@@ -456,6 +474,7 @@
             document.getElementById("trackTitle").innerText = title;
             commitListen();
             acc = 0;
+            playStart = 0;
             listenTitle = title;
             lastT = 0;
             setPlayerCover(title, cover);
@@ -511,6 +530,7 @@
                 currentTrack = null;
                 playTrack(item.title, URL.createObjectURL(item.blob), false, item.cover);
             } else if (item.type === "search") {
+                setStatus("Загружаю трек...");
                 currentTrack = { title: item.title, url: item.url, cover: item.cover, artist: item.artist };
                 playTrack(item.title, item.url, true, item.cover);
             } else if (item.type === "upload") {
@@ -528,8 +548,7 @@
                     return;
                 }
             }
-            addPlay(item.title);
-            sendStat(item.title);
+            pendingPlayTitle = item.title;
             if (document.getElementById("queueModal").classList.contains("open")) renderQueueModal();
         }
 
@@ -638,7 +657,9 @@
         }
 
         function removeQueueItem(idx) {
-            queue.splice(idx, 1);
+            const removed = queue.splice(idx, 1)[0];
+            const u = unshuffledQueue.indexOf(removed);
+            if (u >= 0) unshuffledQueue.splice(u, 1);
             if (!queue.length) {
                 qi = -1;
                 document.getElementById("queueInfo").innerText = "";
@@ -1013,10 +1034,7 @@
                     () => startQueue(items, idx),
                     [
                         { text: "♥", cls: "fav-btn" + (isFav(track.title) ? " on" : ""), onClick: () => toggleFavorite(track.title) },
-                        { text: "📁", cls: "add-btn", onClick: () => addToPlaylist(track.title) },
-                        { text: "✎", cls: "add-btn", onClick: () => editTrack(track.title) },
-                        { text: "🖼", cls: "add-btn", onClick: () => pickCover(track.title) },
-                        { text: "✕", cls: "del-btn", onClick: () => deleteTrack(track.title) }
+                        { text: "⋯", cls: "add-btn", onClick: () => editTrack(track.title) }
                     ]
                 ));
             });
@@ -1030,6 +1048,14 @@
             document.getElementById("editTitle").value = t.title;
             document.getElementById("editArtist").value = t.artist || "";
             document.getElementById("editModal").classList.add("open");
+        }
+
+        function editAction(kind) {
+            const t = editTarget;
+            closeModal("editModal");
+            if (kind === "cover") pickCover(t);
+            else if (kind === "playlist") addToPlaylist(t);
+            else if (kind === "delete") deleteTrack(t);
         }
 
         async function saveTrackEdit() {
@@ -1232,7 +1258,9 @@
         // ---------- Статистика ----------
         function fmtDur(sec) {
             sec = sec || 0;
-            return Math.round(sec / 60) + " мин";
+            if (sec < 60) return sec + " сек";
+            if (sec < 3600) return Math.round(sec / 60) + " мин";
+            return Math.floor(sec / 3600) + " ч " + Math.round((sec % 3600) / 60) + " мин";
         }
 
         async function loadStats() {
@@ -1296,7 +1324,13 @@
         let flushing = false;
         function pendingGet() { try { return JSON.parse(localStorage.getItem("pendingListen") || "{}"); } catch (e) { return {}; } }
         function pendingSet(o) { try { localStorage.setItem("pendingListen", JSON.stringify(o)); } catch (e) {} }
+        let playStart = 0;
+        let pendingPlayTitle = "";
+        function tickListen() {
+            if (playStart) { const n = Date.now(); acc += (n - playStart) / 1000; playStart = n; }
+        }
         function commitListen() {
+            tickListen();
             const whole = Math.floor(acc);
             if (listenTitle && whole >= 1) {
                 const pnd = pendingGet();
@@ -1328,13 +1362,41 @@
             } catch (e) {}
             flushing = false;
         }
-        player.addEventListener("timeupdate", () => {
-            const d = player.currentTime - lastT;
-            if (!player.paused && d > 0 && d < 10) acc += d;
-            lastT = player.currentTime;
+        player.addEventListener("playing", () => { if (!playStart) playStart = Date.now(); });
+        player.addEventListener("waiting", () => { tickListen(); playStart = 0; });
+        player.addEventListener("seeking", () => { tickListen(); playStart = 0; });
+        player.addEventListener("pause", () => { tickListen(); playStart = 0; commitListen(); flushListen(); });
+        player.addEventListener("ended", () => { tickListen(); playStart = 0; commitListen(); flushListen(); });
+        player.addEventListener("playing", () => setStatus(""));
+        player.addEventListener("playing", () => {
+            if (!pendingPlayTitle) return;
+            const t = pendingPlayTitle;
+            pendingPlayTitle = "";
+            addPlay(t);
+            sendStat(t);
+            prefetchNext();
         });
-        player.addEventListener("pause", () => { commitListen(); flushListen(); });
-        player.addEventListener("ended", () => { commitListen(); flushListen(); });
+
+        // Пока играет текущий трек из поиска, сервер заранее скачивает следующий
+        const prefetched = new Set();
+        function prefetchNext() {
+            const nxt = queue[qi + 1];
+            if (!nxt || nxt.type !== "search" || prefetched.has(nxt.url)) return;
+            prefetched.add(nxt.url);
+            const ac = new AbortController();
+            fetch(nxt.url, { signal: ac.signal }).then(() => ac.abort()).catch(() => {});
+        }
+        player.addEventListener("error", async () => {
+            let msg = "Не удалось воспроизвести трек";
+            try {
+                const src = player.currentSrc || player.src;
+                if (src && src.indexOf("/play/") !== -1) {
+                    const r = await fetch(src, { headers: { Range: "bytes=0-0" } });
+                    if (r.status === 429) msg = "Слишком много загрузок подряд, подожди минуту";
+                }
+            } catch (e) {}
+            setStatus(msg);
+        });
         document.addEventListener("visibilitychange", () => { if (document.hidden) { commitListen(); flushListen(); } });
         setInterval(() => { commitListen(); flushListen(); }, 20000);
         try { tg.setHeaderColor("#0a1422"); tg.setBackgroundColor("#0a1422"); } catch (e) {}
@@ -1439,7 +1501,7 @@
                 document.getElementById("tgUsername").textContent = u.username ? "@" + u.username : `ID: ${u.id}`;
                 const ava = document.getElementById("tgAvatar");
                 if (u.photo_url) {
-                    ava.style.backgroundImage = `url("${u.photo_url}")`;
+                    ava.style.backgroundImage = `url("${String(u.photo_url).replace(/["\\\n\r]/g, "")}")`;
                     ava.textContent = "";
                 } else {
                     ava.textContent = (fullName[0] || "?").toUpperCase();
@@ -1455,11 +1517,19 @@
                 } catch (e) {}
             });
             api("/privacy").then(r => r.ok ? r.json() : null).then(d => {
+                if (d && d.invite) inviteUrl = d.invite;
                 if (d && typeof d.hidden === "boolean") {
                     toggle.checked = d.hidden;
                     try { localStorage.setItem("hideListening", d.hidden ? "1" : "0"); } catch (e) {}
                 }
             }).catch(() => {});
+        }
+
+        let inviteUrl = "";
+        function shareInvite() {
+            if (!inviteUrl) { setStatus("Ссылка ещё не готова, попробуй через пару секунд"); return; }
+            const link = "https://t.me/share/url?url=" + encodeURIComponent(inviteUrl) + "&text=" + encodeURIComponent("Добавляйся ко мне в друзья в музыкальном боте!");
+            if (tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, "_blank");
         }
 
         async function loadFriendsStats() {
@@ -1469,7 +1539,7 @@
                 if (!res.ok) throw new Error();
                 const list = await res.json();
                 if (!Array.isArray(list) || !list.length) {
-                    box.innerText = "Пока никто из друзей не делится прослушиваниями";
+                    box.innerText = "Друзей пока нет. Нажми «Пригласить друга» и отправь ссылку.";
                     return;
                 }
                 box.innerHTML = "";
@@ -1494,7 +1564,7 @@
                     box.appendChild(row);
                 });
             } catch (e) {
-                box.innerText = "Для просмотра друзей нужен серверный эндпоинт /friends_stats";
+                box.innerText = "Не удалось загрузить список друзей";
             }
         }
 
